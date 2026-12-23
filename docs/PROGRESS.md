@@ -31,6 +31,7 @@
 
 ## Questions to settle
 - Folder layout and the moving-camera keyframe rule (CLAUDE.md section 15).
-- One polygon per annotation cannot describe holes or split shapes. Decide before Phase 3.
+- ASSUMPTION to confirm: outlines support holes and separate pieces (CLAUDE.md section 5).
+  Schema and migration change in Phase 3.
 - Phase 6: test how well Grounding DINO and SAM 2.1 isolate soft shadows.
 - No login in this build, so anyone who can open the web page can upload and change scope.

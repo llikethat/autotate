@@ -125,6 +125,8 @@ Define these as SQLAlchemy models in `services/api` and as Pydantic schemas in `
 - **Flag**: something the model noticed that is NOT in the written scope (e.g. an unlisted crew reflection). Fields: `shot_id`, `frame`, `bbox`, `note`. Flags are never tasks. They are shown separately as "Not in scope — confirm with supervisor".
 - **Job**: `id`, `shot_id`, `kind`, `state`, `progress`, `error`, timestamps. Running a sequence creates one job per shot, so one failed shot does not stop the others.
 
+**Outlines (ASSUMPTION, chosen by the project coordinator on 2026-12-23; the owner has not confirmed it).** One annotation's `polygon` can describe an object with holes (for example the gap between an arm and the body) and with separate pieces. It is a list of pieces, each an outer ring with zero or more hole rings.
+
 ### Coordinate convention
 
 All geometry is stored **normalized 0.0–1.0, origin top-left, x right, y down**, relative to the full plate resolution. Convert only at the edges: to pixels for drawing, and to bottom-left origin when exporting to Nuke (later phase). Write this conversion once in `packages/common/geometry.py` with unit tests.
