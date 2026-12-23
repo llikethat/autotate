@@ -43,13 +43,11 @@ The system must find and mark the regions on its own from the written scope. It 
 4. **Models are swappable by configuration.** No model name is hard-coded in application logic. The VLM is reached only through an OpenAI-compatible HTTP API.
 5. **Plates are read-only.** Never write to, move, or modify source plates. All derived files go under `DATA_ROOT`.
 6. **A human approves everything.** Model output is always status `proposed` until a supervisor approves it.
-7. **Licences.** This is the owner's most important requirement.
+7. **Model licences.** This is the owner's most important requirement, and it covers models only.
    - Models: Apache 2.0 or MIT only, for both code and weights.
-   - Supporting libraries, services and tools: permissive licences (Apache 2.0, MIT, BSD and equivalents).
-   - Anything else, including every GPL, LGPL or AGPL component, needs the owner's approval as a named case before it is relied on.
    - **Approved exception:** MoGe-3 ViT-L. Its code is MIT (DINOv2 parts Apache 2.0) but its published weights are CC BY-NC-SA 4.0, non-commercial only. It stays optional and off by default.
-   - **Approved:** FFmpeg, FFprobe and related tools, for use within the studio environment (2026-12-23).
-   - `docs/LICENSES.md` lists every component that needs a decision. `make licenses` checks Python and npm packages; check container images and bundled native libraries by hand when a version changes.
+   - Libraries, operating system components and other existing software (including FFmpeg and NVIDIA CUDA) may be used freely. Do not raise their licences with the owner.
+   - `docs/LICENSES.md` records the licence of every model. Check it before adding or changing a model.
 
 ## 3. Architecture
 
@@ -62,7 +60,7 @@ Six services. Keep them separate; do not merge GPU code into the API.
 | `worker` | Python, Celery | no | Scope fetch from the scope source, ingest (OpenImageIO, OpenColorIO, FFmpeg, FFprobe), keyframe selection, pipeline orchestration, export rendering |
 | `vlm` | vLLM OpenAI-compatible server | yes | Runs the vision-language model (Qwen-VL or Gemma) |
 | `segmenter` | Python, FastAPI, PyTorch | yes | Open-vocabulary detection (Grounding DINO), segmentation and video tracking (SAM 2.1 Hiera Large), and optional depth estimation (MoGe-3 ViT-L) |
-| infra | PostgreSQL, Valkey | no | Database; Celery broker and result backend. Valkey (BSD) speaks the Redis protocol; Redis 7.4 is not permissively licensed |
+| infra | PostgreSQL, Valkey | no | Database; Celery broker and result backend. Valkey speaks the Redis protocol |
 
 Storage: plates are on a studio file share mounted read-only at `PLATES_ROOT`. Derived data (proxies, masks, exports) is written to `DATA_ROOT`. Model weights are mounted read-only at `MODELS_ROOT`.
 
@@ -99,7 +97,6 @@ Create exactly this layout. Do not invent extra top-level folders.
 │   └── departments/    # One definition (.json) and prompt guidance (.md) per department
 ├── deploy/
 │   ├── helm/           # Helm chart
-│   ├── licenses/       # Licence check used by `make licenses`
 │   └── airgap/         # Scripts to save images and bundle weights for offline install
 ├── tests/
 │   ├── fixtures/       # Small test sequences (PNG, 16 frames, 480p) and sample breakdowns
@@ -222,7 +219,7 @@ UI rules: no external fonts or scripts; all dependencies installed from the pack
 
 ## 9. Export
 
-- **PDF brief per shot and department**: header (show, sequence, shot code, department, frame range, resolution, shot type), that department's effective scope text, then one section per ScopeItem with: the best keyframe rendered with overlays, frame ranges, complexity, and instruction. Then a "Not in scope — confirm" section listing Flags. Render server-side in the worker with ReportLab (BSD). WeasyPrint is not used: it needs Pango, which is LGPL.
+- **PDF brief per shot and department**: header (show, sequence, shot code, department, frame range, resolution, shot type), that department's effective scope text, then one section per ScopeItem with: the best keyframe rendered with overlays, frame ranges, complexity, and instruction. Then a "Not in scope — confirm" section listing Flags. Render server-side in the worker with ReportLab.
 - **JSON export**: all approved annotations and tracks for the shot in the Pydantic schema.
 - **Annotated frames**: PNG keyframes with overlays burned in, zipped.
 
@@ -336,7 +333,6 @@ Create these Makefile targets and keep this table accurate.
 | `make airgap-bundle` | Build and save all images to tar files |
 | `make deps` | Install the locked Python and npm dependencies |
 | `make format` | Apply ruff and prettier formatting |
-| `make licenses` | Check dependency licences against section 2 |
 
 ## 15. Open items — the user must fill these in
 

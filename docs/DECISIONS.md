@@ -1,9 +1,8 @@
 # Decisions
 
 ## Owner decisions
-- Licence rule and the MoGe-3 exception: CLAUDE.md section 2, item 7 (2026-12-23).
-- FFmpeg, FFprobe and related tools are approved for use within the studio environment
-  (2026-12-23).
+- The Apache 2.0 or MIT rule covers models only. Libraries, operating system components, FFmpeg
+  and NVIDIA CUDA are approved (2026-12-23). MoGe-3 is an approved exception for models.
 - All model weights, including the VLM, are in one local repository on the inference system.
 
 - **Product workflow** (2026-12-23): a sequence directory is scanned and each subfolder is a shot;
@@ -31,6 +30,8 @@
 | Moving-camera keyframes | CLAUDE.md section 6, step 4 |
 
 ## Phase 0
+Some choices below were made for library licences before the owner limited the rule to models.
+They stay unless one causes a technical problem.
 - **Valkey, not Redis.** Redis 7.4 is not permissively licensed. Same protocol and `REDIS_URL`.
 - **pg8000, not psycopg.** psycopg is LGPL. pg8000 is BSD.
 - **Vite 7, not 8.** Vite 8 depends on `lightningcss` (MPL-2.0).

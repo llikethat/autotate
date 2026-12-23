@@ -21,6 +21,5 @@
 ## Questions to settle
 - Items added to CLAUDE.md section 15: ShotGrid access and fields, folder layout, departments,
   moving-camera keyframes.
-- Licence cases 1-5 in `docs/LICENSES.md`. Case 2 (FFmpeg) is approved.
 - One polygon per annotation cannot describe holes or split shapes. Decide before Phase 3.
 - Local users and roles (CLAUDE.md section 12) are not assigned to a phase. Proposed: Phase 4.

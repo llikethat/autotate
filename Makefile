@@ -4,7 +4,7 @@ COMPOSE := docker compose --profile mock
 RUN := uv run --frozen --group dev
 WEB := cd services/web &&
 
-.PHONY: up-mock up down test test-gpu lint format migrate types licenses airgap-bundle deps dirs
+.PHONY: up-mock up down test test-gpu lint format migrate types airgap-bundle deps dirs
 
 deps:
 	uv sync --frozen --group dev
@@ -30,7 +30,7 @@ test-gpu:
 	@if command -v nvidia-smi >/dev/null; then echo "No GPU tests yet (Phase 6)."; \
 	else echo "No GPU found: skipped."; fi
 
-lint: deps licenses
+lint: deps
 	$(RUN) ruff check .
 	$(RUN) ruff format --check .
 	$(RUN) mypy packages/common services/api/autotate_api services/worker/autotate_worker \
@@ -48,9 +48,6 @@ migrate: dirs
 types: deps
 	PYTHONPATH=packages:services/api $(RUN) python -m autotate_api.openapi > services/web/openapi.json
 	$(WEB) npm run types
-
-licenses: deps
-	$(RUN) python deploy/licenses/check.py
 
 airgap-bundle:
 	@echo "The air-gap bundle is built in Phase 7." >&2; exit 1
