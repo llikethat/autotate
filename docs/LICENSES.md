@@ -10,6 +10,7 @@ Libraries, operating system components and other existing software are not restr
 | Gemma 4 | Apache 2.0 | Google's announcement (reported) |
 | Grounding DINO | Apache 2.0 | Repository LICENSE |
 | SAM 2.1 | Apache 2.0, code and checkpoints | sam2 repository LICENSE and README |
+| OWLv2 large patch14 ensemble | Apache 2.0 | Model card metadata (`license: apache-2.0`). Owner approved 2026-12-23 |
 | MoGe-3 ViT-L | Code MIT; weights CC BY-NC-SA 4.0 (non-commercial) | MoGe README. **Approved exception** |
 
 In Phase 6, read the licence files of the copies in the local repository. Also check the models
