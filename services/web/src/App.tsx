@@ -1,21 +1,55 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
-import { fetchHealth } from './api/client';
-import { StatusLine } from './StatusLine';
+import { api, type ShowNode } from './api/client';
+import { AddShots } from './AddShots';
+import { ShotTree } from './ShotTree';
+import { Viewer } from './Viewer';
+
+const COLORSPACES = ['ACEScg', 'ACES2065-1', 'ACEScct', 'sRGB', 'ARRI LogC3 (EI800)', 'ARRI LogC4'];
 
 export function App() {
-  const [status, setStatus] = useState('checking');
+  const [shows, setShows] = useState<ShowNode[]>([]);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [error, setError] = useState('');
+
+  const refresh = useCallback(() => {
+    api
+      .tree()
+      .then((next) => {
+        setShows(next);
+        setError('');
+      })
+      .catch((problem: Error) => setError(`Server not reachable: ${problem.message}`));
+  }, []);
 
   useEffect(() => {
-    fetchHealth()
-      .then((health) => setStatus(health.status))
-      .catch(() => setStatus('unreachable'));
-  }, []);
+    refresh();
+    const timer = setInterval(refresh, 2000);
+    return () => clearInterval(timer);
+  }, [refresh]);
 
   return (
     <main>
-      <h1>Autotate</h1>
-      <StatusLine service="API" status={status} />
+      <aside>
+        <h1>Autotate</h1>
+        <button type="button" onClick={() => setSelected(null)}>
+          Add shots
+        </button>
+        {error && <p className="error">{error}</p>}
+        <ShotTree shows={shows} selected={selected} onSelect={setSelected} />
+      </aside>
+      <div className="content">
+        {selected === null ? (
+          <AddShots onImported={refresh} />
+        ) : (
+          <Viewer key={selected} shotId={selected} />
+        )}
+      </div>
+      <datalist id="colorspaces">
+        {COLORSPACES.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
     </main>
   );
 }

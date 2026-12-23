@@ -85,12 +85,17 @@ class Shot(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     sequence_id: Mapped[int] = mapped_column(_fk("sequence.id"), index=True)
     code: Mapped[str] = mapped_column(String(128))
+    plate_root: Mapped[s.PlateRoot] = mapped_column(_enum(s.PlateRoot), default=s.PlateRoot.PLATES)
     plate_path: Mapped[str] = mapped_column(Text)
-    first_frame: Mapped[int]
-    last_frame: Mapped[int]
-    width: Mapped[int]
-    height: Mapped[int]
-    colorspace: Mapped[str] = mapped_column(String(128))
+    plate_kind: Mapped[s.PlateKind] = mapped_column(_enum(s.PlateKind))
+    first_frame: Mapped[int | None]
+    last_frame: Mapped[int | None]
+    width: Mapped[int | None]
+    height: Mapped[int | None]
+    fps: Mapped[float | None]
+    missing_frames: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    format_info: Mapped[str | None] = mapped_column(String(256))
+    colorspace: Mapped[str | None] = mapped_column(String(128))
     shot_type: Mapped[s.ShotType] = mapped_column(_enum(s.ShotType), default=s.ShotType.UNKNOWN)
     status: Mapped[s.ShotStatus] = mapped_column(_enum(s.ShotStatus), default=s.ShotStatus.NEW)
 

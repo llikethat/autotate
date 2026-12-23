@@ -42,7 +42,7 @@ The system must find and mark the regions on its own from the written scope. It 
    - a single GPU server using Docker Compose
    - a Kubernetes cluster with GPU nodes using the Helm chart in `deploy/helm/`
 4. **Models are swappable by configuration.** No model name is hard-coded in application logic. The VLM is reached only through an OpenAI-compatible HTTP API.
-5. **Plates are read-only.** Never write to, move, or modify source plates. All derived files go under `DATA_ROOT`.
+5. **Plates are read-only.** Never write to, move, or modify source plates. All derived files go under `DATA_ROOT`. Files uploaded by artists are written once to `UPLOADS_ROOT` and are read-only from then on; an upload never overwrites a different file.
 6. **A human approves everything.** Model output is always status `proposed` until a supervisor approves it.
 7. **Model licences.** This is the owner's most important requirement, and it covers models only.
    - Models: Apache 2.0 or MIT only, for both code and weights.
@@ -63,7 +63,7 @@ Six services. Keep them separate; do not merge GPU code into the API.
 | `segmenter` | Python, FastAPI, PyTorch | yes | Open-vocabulary detection (Grounding DINO), segmentation and video tracking (SAM 2.1 Hiera Large), and optional depth estimation (MoGe-3 ViT-L) |
 | infra | PostgreSQL, Valkey | no | Database; Celery broker and result backend. Valkey speaks the Redis protocol |
 
-Storage: plates are on a studio file share mounted read-only at `PLATES_ROOT`. Derived data (proxies, masks, exports) is written to `DATA_ROOT`. Model weights are mounted read-only at `MODELS_ROOT`.
+Storage: plates are on a studio file share (or a local or NFS-mounted folder of the server) mounted read-only at `PLATES_ROOT`. Artists whose plates are on their own computer upload them through the web UI into `UPLOADS_ROOT`. Derived data (proxies, masks, exports) is written to `DATA_ROOT`. Model weights are mounted read-only at `MODELS_ROOT`.
 
 ### Why two models
 
@@ -115,7 +115,7 @@ Define these as SQLAlchemy models in `services/api` and as Pydantic schemas in `
 - **Department**: `code`, `name`, `tracker_step` (the matching pipeline step name in the tracker), `annotates` (true only for `roto_paint`). Defined in `prompts/departments/`, so listing another department needs no code change. Which departments are enabled is a setting stored in the database.
 - **AppSetting**: `key`, `value`. Holds what the settings menu edits.
 - **ScopeDoc**: `id`, `level` (`show` | `sequence` | `shot`), `owner_id`, `department`, `source` (`typed` | `shotgrid` | `mock`), `external_ref` (nullable), `raw_text`, `created_at`. A null `department` applies to every department. Scope is inherited: a shot's effective scope is show scope + sequence scope + shot scope. Shot-level text overrides sequence-level, which overrides show-level, when they conflict.
-- **Shot**: `id`, `sequence_id`, `code` (e.g. `SQ010_SH0040`), `plate_path`, `first_frame`, `last_frame`, `width`, `height`, `colorspace`, `shot_type` (`chroma_green` | `chroma_blue` | `non_chroma` | `unknown`), `camera_motion` (`static` | `moving` | `unknown`), `tracker_id` (nullable), `status`.
+- **Shot**: `id`, `sequence_id`, `code` (e.g. `SQ010_SH0040`), `plate_root` (`plates` | `uploads`), `plate_path` (relative to that root; a sequence is written with a `%0Nd` frame field), `plate_kind` (`sequence` | `video`), `first_frame`, `last_frame`, `width`, `height`, `fps`, `missing_frames`, `format_info`, `colorspace` (frame range, size and colour space are null until ingest), `shot_type` (`chroma_green` | `chroma_blue` | `non_chroma` | `unknown`), `camera_motion` (`static` | `moving` | `unknown`), `tracker_id` (nullable), `status`.
 - **ScopeItem** (produced by scope parsing, one per task): `id`, `shot_id`, `task_type`, `target_phrase`, `description`, `priority`, `source_level`.
   - `task_type` is one of: `roto`, `garbage_matte`, `core_matte`, `paint_marker`, `paint_wire_rig`, `paint_object`, `paint_shadow`, `clean_plate`, `paint_cleanup`, `other`.
   - `target_phrase` is a short noun phrase of 1 to 5 words for the segmenter, e.g. `boom microphone`, `tracking marker`, `man in red jacket`.
@@ -132,8 +132,8 @@ All geometry is stored **normalized 0.0–1.0, origin top-left, x right, y down*
 
 Each step is one Celery task. Each task is idempotent and can be re-run alone. Each writes its result to the database before the next starts.
 
-0. **Scan.** Input: a directory under `PLATES_ROOT`, normally a sequence. Each immediate subdirectory is one shot, and its folder name is the shot code. Search inside each shot folder for EXR, JPEG (also DPX, PNG, TIFF) sequences and MOV/MP4 files. Show what was found and let the user confirm before creating shots. When a shot has more than one candidate plate, propose EXR first, then other image sequences, then video, and let the user change it. A folder with no plate is listed as skipped with the reason.
-1. **Ingest.** Input: the confirmed plate of one shot (a frame sequence or one video file). Read MOV and MP4 with FFmpeg and FFprobe, run as separate programs. Detect the frame range from filenames. Read with OpenImageIO (EXR, DPX, PNG, JPG, TIFF) or ffmpeg (MOV, MP4). Convert to display sRGB using OpenColorIO with the config at `OCIO_CONFIG` and the shot's `colorspace`. Write JPEG proxies (long edge 1920 px) and thumbnails (long edge 320 px) under `DATA_ROOT/{shot_id}/`. **Models only ever see these sRGB proxies, never raw linear or log data.**
+0. **Scan.** Input: a directory under `PLATES_ROOT` or `UPLOADS_ROOT`, normally a sequence. Each immediate subdirectory is one shot, and its folder name is the shot code. Search inside each shot folder for EXR, JPEG (also DPX, PNG, TIFF) sequences and MOV/MP4 files. Show what was found and let the user confirm before creating shots. When a shot has more than one candidate plate, propose EXR first, then other image sequences, then video, and let the user change it. A folder with no plate is listed as skipped with the reason.
+1. **Ingest.** Input: the confirmed plate of one shot (a frame sequence or one video file). Read MOV and MP4 with FFmpeg and FFprobe, run as separate programs. Detect the frame range from filenames; video frames are numbered from `VIDEO_START_FRAME` (ASSUMPTION, default 1001). Missing frames are reported and the rest are ingested. Read with OpenImageIO (EXR, DPX, PNG, JPG, TIFF) or ffmpeg (MOV, MP4). Convert to display sRGB using OpenColorIO with the config at `OCIO_CONFIG` and the shot's `colorspace`. Write JPEG proxies (long edge 1920 px) and thumbnails (long edge 320 px) under `DATA_ROOT/{shot_id}/`. **Models only ever see these sRGB proxies, never raw linear or log data.**
 2. **Classify shot type.** First a deterministic check: convert sampled proxies to HSV and measure the fraction of pixels in a saturated green band and a saturated blue band. Above a threshold (configurable, start at 25%) → chroma candidate. Then ask the VLM to confirm using 3 frames. Save `shot_type`.
 3. **Fetch and parse scope.** Read the shot's `roto_paint` scope from the scope source (section 6a) and save it as ScopeDocs. Build the effective scope text (section 5 inheritance); text of other departments is never included. A shot with no roto and paint scope is listed as "no scope found". Send the effective scope to the VLM with 3 representative frames and the `shot_type`. The VLM returns a JSON list of ScopeItems. For chroma shots the prompt must tell the VLM to think in terms of garbage mattes, core mattes, edge detail, markers on the screen, and objects crossing the screen edge. For non-chroma shots, full roto.
 4. **Select keyframes.** Keyframes are where detection runs and what the artist is shown; tracking still covers every frame. Cap at `MAX_KEYFRAMES` (default 12).
@@ -203,7 +203,7 @@ The whole pipeline, the UI, and all tests must pass in mock mode with `make test
 Pages:
 
 0. **Settings** — enable departments (multiple choice; only roto and paint produces annotations, and the others are marked as such); choose the scope source; ShotGrid site URL, script name, field mapping and a "Test connection" button. The script key is supplied by the server's secret configuration, not typed into the browser (ASSUMPTION).
-1. **Shows / Sequences / Shots** — tree browser with status badges. Add shots by choosing a sequence directory under `PLATES_ROOT` and confirming the scan result. Run the pipeline on one shot or the whole sequence.
+1. **Shows / Sequences / Shots** — tree browser with status badges. Add shots by browsing to a sequence directory on the studio share or among the uploads, and confirming the scan result. A folder on the artist's own computer can be uploaded in chunks; choosing it again resumes an interrupted upload. Run the pipeline on one shot or the whole sequence.
 2. **Scope editor** — text area per level (show, sequence, shot), showing the text fetched from the tracker. Shows the effective merged scope for a shot and the parsed ScopeItems. ScopeItems can be edited, added, deleted, and the pipeline re-run from step 5.
 3. **Shot review** (the main page):
    - Frame viewer with timeline scrubber showing real frame numbers. Keyboard: left/right = one frame, shift = ten frames, space = play.
@@ -229,7 +229,7 @@ Only `approved` annotations appear in exports.
 
 All configuration comes from environment variables, loaded by one Pydantic `Settings` class in `packages/common/config.py`. Provide `.env.example` with every variable and a comment.
 
-Required variables: `PLATES_ROOT`, `DATA_ROOT`, `MODELS_ROOT`, `OCIO_CONFIG`, `DATABASE_URL`, `REDIS_URL`, `VLM_BACKEND`, `VLM_BASE_URL`, `VLM_MODEL`, `SEGMENTER_BACKEND`, `SEGMENTER_BASE_URL`, `GDINO_MODEL_PATH`, `GDINO_BOX_THRESHOLD`, `GDINO_TEXT_THRESHOLD`, `SAM2_CHECKPOINT_PATH`, `SAM2_CONFIG`, `DEPTH_BACKEND` (`none` | `moge` | `mock`), `MOGE_MODEL_PATH`, `MODEL_REPOS_ROOT`, `MAX_KEYFRAMES`, `CHROMA_THRESHOLD`, `CAMERA_STATIC_THRESHOLD`, `KEYFRAME_VIEW_SHIFT`, `SCOPE_SOURCE` (`typed` | `mock` | `shotgrid`), `SHOTGRID_URL`, `SHOTGRID_SCRIPT_NAME`, `SHOTGRID_SCRIPT_KEY`.
+Required variables: `PLATES_ROOT`, `DATA_ROOT`, `MODELS_ROOT`, `OCIO_CONFIG`, `DATABASE_URL`, `REDIS_URL`, `VLM_BACKEND`, `VLM_BASE_URL`, `VLM_MODEL`, `SEGMENTER_BACKEND`, `SEGMENTER_BASE_URL`, `GDINO_MODEL_PATH`, `GDINO_BOX_THRESHOLD`, `GDINO_TEXT_THRESHOLD`, `SAM2_CHECKPOINT_PATH`, `SAM2_CONFIG`, `DEPTH_BACKEND` (`none` | `moge` | `mock`), `MOGE_MODEL_PATH`, `MODEL_REPOS_ROOT`, `MAX_KEYFRAMES`, `CHROMA_THRESHOLD`, `CAMERA_STATIC_THRESHOLD`, `KEYFRAME_VIEW_SHIFT`, `UPLOADS_ROOT`, `VIDEO_START_FRAME`, `SCOPE_SOURCE` (`typed` | `mock` | `shotgrid`), `SHOTGRID_URL`, `SHOTGRID_SCRIPT_NAME`, `SHOTGRID_SCRIPT_KEY`.
 
 Values edited in the settings menu are stored in the database and override the environment defaults. `SHOTGRID_SCRIPT_KEY` is read only from the environment or a Kubernetes Secret and is never logged or returned by the API.
 
@@ -272,7 +272,7 @@ The VLM weights (Qwen-VL and Gemma) are in the same local repository. vLLM serve
 
 - One Deployment per service. `vlm` and `segmenter` set `resources.limits."nvidia.com/gpu": 1` and accept `nodeSelector` and `tolerations` from values.
 - Image registry is a single value (`global.imageRegistry`) so the chart works with a private intranet registry.
-- Volumes: `PLATES_ROOT` (ReadOnlyMany), `MODELS_ROOT` (ReadOnlyMany), `DATA_ROOT` (ReadWriteMany). All given as existing PVC names in values.
+- Volumes: `PLATES_ROOT` (ReadOnlyMany), `MODELS_ROOT` (ReadOnlyMany), `DATA_ROOT` (ReadWriteMany), `UPLOADS_ROOT` (ReadWriteMany). All given as existing PVC names in values.
 - `vlm` and `segmenter` have a `startupProbe` with a long timeout (model loading takes minutes) and a `readinessProbe` on `/readyz` or the vLLM health endpoint.
 - Include a `NetworkPolicy` that denies all egress outside the namespace except DNS. If the tracker connection is confirmed, allow only that destination, and only from the `api` and `worker` pods.
 - `worker` replica count is a value; GPU service replica counts are values. No autoscaling in the first version.
@@ -289,7 +289,7 @@ Work on **one phase at a time, in order**. Do not start the next phase until the
 | Phase | Deliver | Acceptance criteria |
 |---|---|---|
 | 0. Scaffold | Repo layout, Makefile, Compose with mock profile, config, database models and first migration, health endpoints, CI lint + test | `make up-mock` starts everything; `make test` passes; `GET /healthz` returns 200 on api and segmenter |
-| 1. Scan, ingest + viewer | Sequence directory scan, ingest task, proxy generation with OCIO, shot browser, frame viewer with scrubber | Scanning a fixture sequence creates one shot per subfolder; PNG and EXR shots ingest; viewer scrubs with correct frame numbers |
+| 1. Scan, ingest + viewer | Folder browsing and upload in the web UI, sequence directory scan, ingest task, proxy generation with OCIO, shot browser, frame viewer with scrubber | Scanning a fixture sequence creates one shot per subfolder; PNG and EXR shots ingest; viewer scrubs with correct frame numbers |
 | 2. Departments + scope | Settings menu, department definitions, `ScopeSource` with typed and mock implementations, scope editor, inheritance merge, scope parsing against mock VLM, ScopeItem CRUD | Mock tracker scope produces roto and paint ScopeItems, with no text from other departments; merge precedence covered by unit tests |
 | 2b. ShotGrid connector | Real `shotgrid` scope source and connection test. Starts only when the owner has said how the server reaches ShotGrid and supplied the field mapping; otherwise skip to 3 with the owner's confirmation | Scope for a test shot is read from the studio's ShotGrid site; no write requests are made |
 | 3. Pipeline (mock) | Steps 2 and 4 to 8 with mock backends, camera-motion keyframes, sequence batch run, job progress in UI | One click runs the full pipeline on the fixture sequence and produces proposed annotations, tracks, and flags; keyframe tests cover a static and a moving camera |
@@ -331,6 +331,7 @@ Create these Makefile targets and keep this table accurate.
 | `make migrate` | Apply database migrations |
 | `make types` | Regenerate TypeScript types from the OpenAPI document |
 | `make airgap-bundle` | Build and save all images to tar files |
+| `make fixtures` | Regenerate the test sequences in `tests/fixtures/` |
 | `make deps` | Install the locked Python and npm dependencies |
 | `make format` | Apply ruff and prettier formatting |
 

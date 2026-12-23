@@ -10,7 +10,13 @@
 ## Spec revision (2026-12-23)
 - [x] CLAUDE.md updated for directory scan, ShotGrid scope, departments, camera-aware keyframes
 
-## Phase 1: Scan, ingest + viewer — not started
+## Phase 1: Scan, ingest + viewer — done, waiting for the owner's confirmation
+- [x] Folder browsing (studio share and uploads), chunked resumable upload
+- [x] Sequence scan, frame-range detection, shot import
+- [x] Ingest of image sequences and video to sRGB proxies, with OCIO
+- [x] Shot tree and frame viewer with real frame numbers, keyboard control and playback
+- [x] PNG, EXR and MOV fixtures
+- [ ] Not measured: ingest time and disk use for long 4K sequences
 
 ## Code that no longer matches the spec (change it in the named phase)
 - `TaskType` lacks `paint_shadow` and `clean_plate` (Phase 2).
@@ -24,3 +30,4 @@
 - One polygon per annotation cannot describe holes or split shapes. Decide before Phase 3.
 - Local users and roles (CLAUDE.md section 12) are not assigned to a phase. Proposed: Phase 4.
 - Phase 6: test how well Grounding DINO and SAM 2.1 isolate soft shadows.
+- No login exists yet, so anyone who can open the web page can upload and import.

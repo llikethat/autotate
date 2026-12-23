@@ -13,6 +13,9 @@
   and produce nothing. Shadow removal and clean plates are paint work (2026-12-23). Task types
   `paint_shadow` and `clean_plate` were added for them.
 
+- Phase 1 reads local or NFS-mounted folders of the server and lets artists upload from their own
+  computer (2026-12-23).
+
 ## Open items (CLAUDE.md section 15). All values below are ASSUMPTIONS until the owner answers
 | Item | Assumption |
 |---|---|
@@ -70,3 +73,16 @@ They stay unless one causes a technical problem.
   allowed, but it is a large vendored library for a few read calls. No new dependency.
 - **Camera motion by phase correlation in NumPy.** No new dependency. OpenCV's wheels bundle FFmpeg.
 - **Departments are data files,** so a studio can add one without code changes.
+
+## Phase 1
+- **Uploads are chunked (8 MiB) and resumable,** into `UPLOADS_ROOT`, with no new dependency. Only
+  plate file types are accepted. There is no upload size limit and no way to delete an upload yet.
+- **ASSUMPTIONS in ingest:** the OCIO config built into OpenColorIO (ACES 1.3 studio) when
+  `OCIO_CONFIG` is empty; colour space is the user's choice, else the file's tag, else ACEScg for
+  EXR and sRGB otherwise; sRGB and Rec.709 pixels are copied unchanged; untagged HD video is
+  Rec.709; proxies are never enlarged.
+- **`SHOT` metadata is filled by ingest,** so frame range and size are nullable (migration 0002).
+- **A running job silent for 10 minutes** is treated as dead, so ingest can be run again.
+- **Symlinks inside a plate root are followed,** because studio shares often link plates.
+- **FFmpeg is the Debian package,** pinned to the 7.1 series.
+- Added dependencies: `openimageio` and `opencolorio` (named in CLAUDE.md), FFmpeg (worker image).

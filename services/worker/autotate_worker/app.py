@@ -3,12 +3,17 @@
 from celery import Celery
 from celery.signals import setup_logging
 
+from autotate_worker.tasks import run_ingest
 from common.config import get_settings
 from common.logging import configure_logging
 
 settings = get_settings()
 app = Celery("autotate", broker=settings.redis_url, backend=settings.redis_url)
-app.conf.update(task_track_started=True, broker_connection_retry_on_startup=True)
+app.conf.update(
+    task_track_started=True,
+    broker_connection_retry_on_startup=True,
+    worker_prefetch_multiplier=1,
+)
 
 
 @setup_logging.connect
@@ -20,3 +25,9 @@ def _json_logging(**_: object) -> None:
 def ping() -> str:
     """Return "pong". Used to check that a worker picks up tasks."""
     return "pong"
+
+
+@app.task(name="autotate.ingest")
+def ingest(shot_id: int, job_id: int) -> None:
+    """Build the proxies of one shot (section 6, step 1)."""
+    run_ingest(shot_id, job_id)

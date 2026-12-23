@@ -81,6 +81,18 @@ class JobState(StrEnum):
     FAILED = "failed"
 
 
+class PlateKind(StrEnum):
+    SEQUENCE = "sequence"
+    VIDEO = "video"
+
+
+class PlateRoot(StrEnum):
+    PLATES = "plates"
+    """The studio share, PLATES_ROOT. Read-only."""
+    UPLOADS = "uploads"
+    """Files uploaded through the web UI, UPLOADS_ROOT."""
+
+
 class Schema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -105,21 +117,29 @@ class ScopeDoc(Schema):
 
 
 class Shot(Schema):
+    """Frame range, size and colour space are unknown until the shot has been ingested."""
+
     id: int
     sequence_id: int
     code: str
+    plate_root: PlateRoot = PlateRoot.PLATES
     plate_path: str
-    first_frame: int
-    last_frame: int
-    width: int = Field(gt=0)
-    height: int = Field(gt=0)
-    colorspace: str
+    plate_kind: PlateKind
+    first_frame: int | None = None
+    last_frame: int | None = None
+    width: int | None = Field(default=None, gt=0)
+    height: int | None = Field(default=None, gt=0)
+    fps: float | None = Field(default=None, gt=0)
+    missing_frames: list[int] = Field(default_factory=list)
+    format_info: str | None = None
+    colorspace: str | None = None
     shot_type: ShotType = ShotType.UNKNOWN
     status: ShotStatus = ShotStatus.NEW
 
     @model_validator(mode="after")
     def _frame_order(self) -> "Shot":
-        if self.last_frame < self.first_frame:
+        first, last = self.first_frame, self.last_frame
+        if first is not None and last is not None and last < first:
             raise ValueError("last_frame must not be before first_frame")
         return self
 

@@ -11,7 +11,9 @@ def run_migrations() -> None:
     """Apply migrations to the database named by DATABASE_URL."""
     engine = create_engine(Settings().database_url)
     with engine.connect() as connection:
-        context.configure(connection=connection, target_metadata=Base.metadata)
+        context.configure(
+            connection=connection, target_metadata=Base.metadata, render_as_batch=True
+        )
         with context.begin_transaction():
             context.run_migrations()
     engine.dispose()

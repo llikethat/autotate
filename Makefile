@@ -4,14 +4,14 @@ COMPOSE := docker compose --profile mock
 RUN := uv run --frozen --group dev
 WEB := cd services/web &&
 
-.PHONY: up-mock up down test test-gpu lint format migrate types airgap-bundle deps dirs
+.PHONY: up-mock up down test test-gpu lint format migrate types fixtures airgap-bundle deps dirs
 
 deps:
 	uv sync --frozen --group dev
 	$(WEB) npm ci --no-audit --no-fund
 
 dirs:
-	mkdir -p .local/plates .local/data .local/models
+	mkdir -p .local/plates .local/uploads .local/data .local/models
 
 up-mock: dirs
 	$(COMPOSE) up -d --build --wait
@@ -48,6 +48,9 @@ migrate: dirs
 types: deps
 	PYTHONPATH=packages:services/api $(RUN) python -m autotate_api.openapi > services/web/openapi.json
 	$(WEB) npm run types
+
+fixtures: deps
+	$(RUN) python tests/fixtures/make_fixtures.py
 
 airgap-bundle:
 	@echo "The air-gap bundle is built in Phase 7." >&2; exit 1

@@ -14,10 +14,13 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     plates_root: Path = Path("/plates")
+    uploads_root: Path = Path("/uploads")
     data_root: Path = Path("/data")
     models_root: Path = Path("/models")
     model_repos_root: Path = Path("/models")
     ocio_config: str = ""
+
+    video_start_frame: int = Field(default=1001, ge=0)
 
     database_url: str = "postgresql+pg8000://autotate:autotate@postgres:5432/autotate"
     redis_url: str = "redis://redis:6379/0"
