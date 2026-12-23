@@ -16,6 +16,9 @@
 - Phase 1 reads local or NFS-mounted folders of the server and lets artists upload from their own
   computer (2026-12-23).
 
+- ShotGrid is reached through the studio's in-house API, and the scope is a shot-level field called
+  `VFX Scope` or `VFX Description` (2026-12-23). This replaces the task-description assumption.
+
 ## Open items (CLAUDE.md section 15). All values below are ASSUMPTIONS until the owner answers
 | Item | Assumption |
 |---|---|
@@ -29,8 +32,7 @@
 | Container registry | Not supplied |
 | `MODEL_REPOS_ROOT` | Not supplied; needed before Phase 6 |
 | First VLM | To be chosen after inspecting the repository |
-| ShotGrid hosting and network path | Not reachable; mock and typed scope |
-| ShotGrid fields and pipeline step names | Task description per pipeline step |
+| In-house API contract | Unknown; mock source and typed scope |
 | Folder layout inside a shot | Plates anywhere below the shot folder |
 | Moving-camera keyframes | CLAUDE.md section 6, step 4 |
 
@@ -69,8 +71,7 @@ They stay unless one causes a technical problem.
 | typescript-eslint, eslint-plugin-react-hooks | TypeScript and React lint rules |
 
 ## Workflow revision (spec only, no code yet)
-- **Own ShotGrid REST client on the standard library,** not `shotgun_api3`. It is BSD-3-Clause, so
-  allowed, but it is a large vendored library for a few read calls. No new dependency.
+- **No ShotGrid client of our own.** The app calls the studio's in-house API instead.
 - **Camera motion by phase correlation in NumPy.** No new dependency. OpenCV's wheels bundle FFmpeg.
 - **Departments are data files,** so a studio can add one without code changes.
 

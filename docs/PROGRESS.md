@@ -25,7 +25,7 @@
 - The new settings are not in `config.py` or `.env.example` (Phases 2 and 3).
 
 ## Questions to settle
-- Items added to CLAUDE.md section 15: ShotGrid access and fields, folder layout,
+- Items added to CLAUDE.md section 15: the in-house API contract, folder layout,
   moving-camera keyframes.
 - One polygon per annotation cannot describe holes or split shapes. Decide before Phase 3.
 - Local users and roles (CLAUDE.md section 12) are not assigned to a phase. Proposed: Phase 4.
