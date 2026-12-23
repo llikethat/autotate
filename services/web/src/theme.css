@@ -1,0 +1,16 @@
+/* Dark theme, desktop only. System fonts only: nothing is fetched at runtime. */
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #141417;
+  color: #e4e4e7;
+}
+
+body {
+  margin: 0;
+  min-width: 1440px;
+}
+
+main {
+  padding: 24px;
+}

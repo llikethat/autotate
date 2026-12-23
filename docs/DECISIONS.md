@@ -1,0 +1,51 @@
+# Decisions
+
+## Owner decisions
+- Licence rule and the MoGe-3 exception: CLAUDE.md section 2, item 7 (2026-12-23).
+- All model weights, including the VLM, are in one local repository on the inference system.
+
+## Open items (CLAUDE.md section 15). All values below are ASSUMPTIONS until the owner answers
+| Item | Assumption |
+|---|---|
+| GPU and VRAM; cluster GPU types | One 24 GB GPU on the server; cluster unknown |
+| Plate formats | EXR sequences and MOV proxies |
+| OCIO config, working space | ACES 1.3 studio config; plates in ACEScg or camera log |
+| Plate mount and folder naming | `PLATES_ROOT/{show}/{sequence}/{shot}/plate/` |
+| Shot length and resolution | 100-300 frames, up to 4K |
+| Breakdown format | Typed or pasted text |
+| Users and shots per day | Under 10 users, under 200 shots |
+| Container registry | Not supplied |
+| `MODEL_REPOS_ROOT` | Not supplied; needed before Phase 6 |
+| First VLM | To be chosen after inspecting the repository |
+
+## Phase 0
+- **Valkey, not Redis.** Redis 7.4 is not permissively licensed. Same protocol and `REDIS_URL`.
+- **pg8000, not psycopg.** psycopg is LGPL. pg8000 is BSD.
+- **Vite 7, not 8.** Vite 8 depends on `lightningcss` (MPL-2.0).
+- **TypeScript 5.9.** `openapi-typescript` does not accept newer major versions.
+- **One `uv.lock`, one dependency group per service.** The real segmenter may need its own lock
+  in Phase 6 if PyTorch or the model code requires other versions.
+- **`packages/common` is imported as `common`** through `PYTHONPATH`; it is not installed.
+- **The worker may import `autotate_api.models`** from Phase 1; the models stay in `services/api`.
+- **API docs pages are off** because FastAPI's pages load scripts from a CDN.
+- **CI is GitHub Actions** (ASSUMPTION: the studio may use a different CI server).
+- **Compose has only the `mock` profile.** `vlm`, `single-gpu` and `multi-gpu` come in Phase 6.
+- **The VLM mock is added in Phase 2,** with the first response schema.
+- **Video segmentation mock** seeds on the first keyframe only; re-detection is Phase 3.
+- **ASSUMPTIONS in the data model:** `bbox` is `(x_min, y_min, x_max, y_max)`; `polygon` is one
+  outline; masks in the segmenter API are uncompressed column-major RLE; shot status values are
+  `new, ingesting, ingested, processing, needs_review, approved, failed`; job states are
+  `queued, running, succeeded, failed`; `priority` is an integer.
+
+## Dependencies beyond those named in CLAUDE.md
+| Dependency | Reason |
+|---|---|
+| uv | Locked, hashed Python installs |
+| uvicorn | Serves FastAPI |
+| pydantic-settings | The `Settings` class |
+| pg8000 | PostgreSQL driver |
+| numpy, pillow | Masks and image files in the segmenter |
+| httpx, pytest | Tests |
+| vitest | Web tests |
+| openapi-typescript | Generates web types from OpenAPI |
+| typescript-eslint, eslint-plugin-react-hooks | TypeScript and React lint rules |

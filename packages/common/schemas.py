@@ -1,0 +1,193 @@
+"""Pydantic schemas for the data model (CLAUDE.md section 5). Single source of truth."""
+
+from datetime import datetime
+from enum import StrEnum
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+Unit = Annotated[float, Field(ge=0.0, le=1.0)]
+Point = tuple[Unit, Unit]
+BBox = tuple[Unit, Unit, Unit, Unit]
+"""(x_min, y_min, x_max, y_max), normalized."""
+
+
+class ScopeLevel(StrEnum):
+    SHOW = "show"
+    SEQUENCE = "sequence"
+    SHOT = "shot"
+
+
+class ShotType(StrEnum):
+    CHROMA_GREEN = "chroma_green"
+    CHROMA_BLUE = "chroma_blue"
+    NON_CHROMA = "non_chroma"
+    UNKNOWN = "unknown"
+
+
+class ShotStatus(StrEnum):
+    NEW = "new"
+    INGESTING = "ingesting"
+    INGESTED = "ingested"
+    PROCESSING = "processing"
+    NEEDS_REVIEW = "needs_review"
+    APPROVED = "approved"
+    FAILED = "failed"
+
+
+class TaskType(StrEnum):
+    ROTO = "roto"
+    GARBAGE_MATTE = "garbage_matte"
+    CORE_MATTE = "core_matte"
+    PAINT_MARKER = "paint_marker"
+    PAINT_WIRE_RIG = "paint_wire_rig"
+    PAINT_OBJECT = "paint_object"
+    PAINT_CLEANUP = "paint_cleanup"
+    OTHER = "other"
+
+
+class Complexity(StrEnum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
+class ComplexityReason(StrEnum):
+    MOTION_BLUR = "motion_blur"
+    FINE_HAIR = "fine_hair"
+    TRANSPARENCY = "transparency"
+    OCCLUSION = "occlusion"
+    FAST_MOTION = "fast_motion"
+    SOFT_FOCUS = "soft_focus"
+    SMALL_TARGET = "small_target"
+    SCREEN_EDGE_CROSSING = "screen_edge_crossing"
+
+
+class AnnotationSource(StrEnum):
+    MODEL = "model"
+    HUMAN = "human"
+
+
+class AnnotationStatus(StrEnum):
+    PROPOSED = "proposed"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+class JobState(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+
+
+class Schema(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class Show(Schema):
+    id: int
+    code: str
+
+
+class Sequence(Schema):
+    id: int
+    show_id: int
+    code: str
+
+
+class ScopeDoc(Schema):
+    id: int
+    level: ScopeLevel
+    owner_id: int
+    raw_text: str
+    created_at: datetime
+
+
+class Shot(Schema):
+    id: int
+    sequence_id: int
+    code: str
+    plate_path: str
+    first_frame: int
+    last_frame: int
+    width: int = Field(gt=0)
+    height: int = Field(gt=0)
+    colorspace: str
+    shot_type: ShotType = ShotType.UNKNOWN
+    status: ShotStatus = ShotStatus.NEW
+
+    @model_validator(mode="after")
+    def _frame_order(self) -> "Shot":
+        if self.last_frame < self.first_frame:
+            raise ValueError("last_frame must not be before first_frame")
+        return self
+
+
+class ScopeItem(Schema):
+    id: int
+    shot_id: int
+    task_type: TaskType
+    target_phrase: str
+    description: str
+    priority: int
+    source_level: ScopeLevel
+
+    @model_validator(mode="after")
+    def _phrase_length(self) -> "ScopeItem":
+        if not 1 <= len(self.target_phrase.split()) <= 5:
+            raise ValueError("target_phrase must be 1 to 5 words")
+        return self
+
+
+class Track(Schema):
+    id: int
+    shot_id: int
+    scope_item_id: int
+    first_frame: int
+    last_frame: int
+    visible_ranges: list[tuple[int, int]]
+
+
+class Annotation(Schema):
+    id: int
+    shot_id: int
+    scope_item_id: int | None = None
+    frame: int
+    task_type: TaskType
+    bbox: BBox
+    polygon: list[Point]
+    mask_path: str | None = None
+    label: str
+    instruction: str
+    complexity: Complexity
+    complexity_reasons: list[ComplexityReason] = Field(default_factory=list)
+    confidence: Unit
+    source: AnnotationSource = AnnotationSource.MODEL
+    status: AnnotationStatus = AnnotationStatus.PROPOSED
+    track_id: int | None = None
+    depth_order: int | None = Field(default=None, ge=1)
+
+
+class Flag(Schema):
+    id: int
+    shot_id: int
+    frame: int
+    bbox: BBox
+    note: str
+
+
+class Job(Schema):
+    id: int
+    shot_id: int
+    kind: str
+    state: JobState = JobState.QUEUED
+    progress: Unit = 0.0
+    error: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class Health(BaseModel):
+    status: str
+    service: str

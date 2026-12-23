@@ -1,0 +1,78 @@
+[project]
+name = "autotate"
+version = "0.1.0"
+description = "Roto & Paint scope annotator"
+requires-python = ">=3.11,<3.12"
+dependencies = []
+
+# One lock file for all Python services. Each image installs only its own group.
+[dependency-groups]
+common = ["pydantic==2.14.4", "pydantic-settings==2.16.4"]
+api = [
+    { include-group = "common" },
+    "fastapi==0.168.4",
+    "uvicorn==0.58.0",
+    "sqlalchemy==2.1.10",
+    "alembic==1.20.1",
+    "pg8000==1.31.8",
+]
+worker = [{ include-group = "common" }, "celery[redis]==5.7.0"]
+segmenter = [
+    { include-group = "common" },
+    "fastapi==0.168.4",
+    "uvicorn==0.58.0",
+    "numpy==2.4.6",
+    "pillow==13.0.0",
+]
+dev = [
+    { include-group = "api" },
+    { include-group = "worker" },
+    { include-group = "segmenter" },
+    "httpx==0.29.0",
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+    "mypy==2.5.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["packages", "services/api", "services/worker", "services/segmenter"]
+testpaths = [
+    "packages/common/tests",
+    "services/api/tests",
+    "services/worker/tests",
+    "services/segmenter/tests",
+]
+addopts = "--import-mode=importlib"
+markers = ["gpu: needs a GPU and real model weights"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["services/web"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/migrations/versions/*.py" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["common", "autotate_api", "autotate_worker", "autotate_segmenter"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+mypy_path = ["packages", "services/api", "services/worker", "services/segmenter"]
+explicit_package_bases = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["celery.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["autotate_worker.app"]
+disallow_untyped_decorators = false

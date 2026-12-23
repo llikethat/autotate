@@ -1,0 +1,112 @@
+# Phase 0 defines the mock profile only. The single-gpu and multi-gpu profiles and the vlm
+# service are added in Phase 6, after the vLLM version and model paths are known.
+name: autotate
+
+x-python-env: &python-env
+  HF_HUB_OFFLINE: "1"
+  TRANSFORMERS_OFFLINE: "1"
+  PLATES_ROOT: /plates
+  DATA_ROOT: /data
+  MODELS_ROOT: /models
+  MODEL_REPOS_ROOT: /models
+  DATABASE_URL: postgresql+pg8000://autotate:${POSTGRES_PASSWORD:-autotate}@postgres:5432/autotate
+  REDIS_URL: redis://redis:6379/0
+  VLM_BACKEND: ${VLM_BACKEND:-mock}
+  SEGMENTER_BACKEND: ${SEGMENTER_BACKEND:-mock}
+  SEGMENTER_BASE_URL: http://segmenter:8001
+  DEPTH_BACKEND: ${DEPTH_BACKEND:-none}
+  MAX_KEYFRAMES: ${MAX_KEYFRAMES:-12}
+  CHROMA_THRESHOLD: ${CHROMA_THRESHOLD:-0.25}
+
+x-app: &app
+  profiles: [mock]
+  user: "${APP_UID:-1000}:${APP_GID:-1000}"
+  restart: unless-stopped
+  environment: *python-env
+
+x-plates: &plates ${PLATES_HOST_DIR:-./.local/plates}:/plates:ro
+x-data: &data ${DATA_HOST_DIR:-./.local/data}:/data
+
+services:
+  postgres:
+    image: postgres:16.16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: autotate
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-autotate}
+      POSTGRES_DB: autotate
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "autotate"]
+      interval: 3s
+      retries: 20
+
+  # Valkey (BSD-3-Clause) speaks the Redis protocol. Redis 7.4 is not permissively licensed.
+  redis:
+    image: valkey/valkey:8.1.13-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  migrate:
+    <<: *app
+    build: { context: ., dockerfile: services/api/Dockerfile }
+    image: autotate-api:0.1.0
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *app
+    image: autotate-api:0.1.0
+    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
+    volumes: [*plates, *data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/healthz')"]
+      interval: 3s
+      retries: 20
+
+  worker:
+    <<: *app
+    build: { context: ., dockerfile: services/worker/Dockerfile }
+    image: autotate-worker:0.1.0
+    volumes: [*plates, *data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      segmenter: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A autotate_worker.app inspect ping -d celery@$$HOSTNAME"]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+
+  segmenter:
+    <<: *app
+    build: { context: ., dockerfile: services/segmenter/Dockerfile }
+    image: autotate-segmenter:0.1.0
+    ports: ["127.0.0.1:${SEGMENTER_PORT:-8001}:8001"]
+    volumes: [*data]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8001/readyz')"]
+      interval: 3s
+      retries: 20
+
+  web:
+    profiles: [mock]
+    restart: unless-stopped
+    build: { context: ., dockerfile: services/web/Dockerfile }
+    image: autotate-web:0.1.0
+    ports: ["${WEB_PORT:-8080}:8080"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  pgdata:

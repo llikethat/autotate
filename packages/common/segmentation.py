@@ -1,0 +1,74 @@
+"""Request and response schemas of the segmenter HTTP API (CLAUDE.md section 6).
+
+A mask is uncompressed run-length encoding in COCO order: column-major, and the first run
+counts background pixels.
+"""
+
+from pydantic import BaseModel, Field, model_validator
+
+from common.schemas import BBox, Unit
+
+
+class MaskRle(BaseModel):
+    size: tuple[int, int]
+    """(height, width) in pixels."""
+    counts: list[int]
+
+
+class Detection(BaseModel):
+    mask_rle: MaskRle
+    bbox: BBox
+    score: Unit
+
+
+class ImageRequest(BaseModel):
+    image_path: str
+    phrases: list[str] = Field(min_length=1)
+
+
+class PhraseResult(BaseModel):
+    phrase: str
+    detections: list[Detection]
+
+
+class ImageResponse(BaseModel):
+    results: list[PhraseResult]
+
+
+class VideoRequest(BaseModel):
+    proxy_dir: str
+    first_frame: int
+    last_frame: int
+    keyframes: list[int] = Field(min_length=1)
+    phrase: str = Field(min_length=1)
+    shot_id: int | None = None
+    job_id: int | None = None
+
+    @model_validator(mode="after")
+    def _frames_in_range(self) -> "VideoRequest":
+        if self.last_frame < self.first_frame:
+            raise ValueError("last_frame must not be before first_frame")
+        if any(not self.first_frame <= k <= self.last_frame for k in self.keyframes):
+            raise ValueError("every keyframe must be inside the frame range")
+        return self
+
+
+class FrameDetection(Detection):
+    frame: int
+
+
+class Instance(BaseModel):
+    frames: list[FrameDetection]
+
+
+class VideoResponse(BaseModel):
+    instances: list[Instance]
+
+
+class DepthRequest(BaseModel):
+    image_path: str
+
+
+class DepthResponse(BaseModel):
+    depth_path: str
+    mask_path: str

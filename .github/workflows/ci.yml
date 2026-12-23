@@ -1,0 +1,26 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.24.0"
+      - run: pip install uv==0.11.32
+      - run: make lint
+      - run: make test
+      - run: make types && git diff --exit-code services/web/src/api
+
+  mock-stack:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: make up-mock
+      - run: tests/e2e/smoke.sh
+      - if: failure()
+        run: docker compose --profile mock logs
