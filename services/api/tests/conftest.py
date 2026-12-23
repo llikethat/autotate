@@ -18,12 +18,17 @@ PNG_PLATE = "demo_show/SQ010/SQ010_SH0010/plate/SH0010.%04d.png"
 @dataclass
 class FakeQueue:
     sent: list[tuple[int, int]] = field(default_factory=list)
+    steps: list[str] = field(default_factory=list)
 
     def ingest(self, shot_id: int, job_id: int) -> None:
         self.sent.append((shot_id, job_id))
 
     def parse_scope(self, shot_id: int, job_id: int) -> None:
         self.sent.append((shot_id, job_id))
+
+    def pipeline(self, shot_id: int, job_id: int, from_step: str) -> None:
+        self.sent.append((shot_id, job_id))
+        self.steps.append(from_step)
 
 
 @pytest.fixture

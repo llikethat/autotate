@@ -5,17 +5,17 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
-from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
-from autotate_api import db, models, scope_store
+from autotate_api import db, models
 from autotate_worker.ingest import IngestRequest, ingest_plate
+from autotate_worker.pipeline import Context, run_steps
+from autotate_worker.scope import parse_scope
+from autotate_worker.segmenter_client import HttpSegmenter, SegmenterClient
 from common.config import Settings, get_settings
-from common.departments import ROTO_PAINT, load_departments
 from common.paths import resolve_under
-from common.schemas import JobState, PlateRoot, ScopeLevel, ScopeSourceName, ShotStatus
-from common.scope import external_source
-from common.vlm import ScopeParseRequest, make_vlm, render_scope_prompt
+from common.schemas import JobState, PlateRoot, ShotStatus
+from common.vlm import make_vlm
 
 logger = logging.getLogger("worker")
 PROGRESS_INTERVAL_SECONDS = 1.0
@@ -78,44 +78,6 @@ def run_ingest(shot_id: int, job_id: int, settings: Settings | None = None) -> N
         logger.info("ingest done", extra=log | {"duration_ms": duration})
 
 
-def representative_frames(proxy_dir: Path) -> list[Path]:
-    """Take a proxy folder; return its first, middle and last frame."""
-    frames = sorted(proxy_dir.glob("*.jpg"), key=lambda p: int(p.stem))
-    if not frames:
-        return []
-    return list(dict.fromkeys([frames[0], frames[len(frames) // 2], frames[-1]]))
-
-
-def _fetch_scope(session: Session, shot: models.Shot, settings: Settings) -> None:
-    """Refresh the shot's text from the external scope source, if one is configured."""
-    source = external_source(settings.scope_source)
-    if source is None:
-        return
-    sequence = session.get_one(models.Sequence, shot.sequence_id)
-    show = session.get_one(models.Show, sequence.show_id)
-    text = source.shot_scope(show.code, sequence.code, shot.code)
-    scope_store.save_doc(session, ScopeLevel.SHOT, shot.id, ScopeSourceName.MOCK, text or "")
-
-
-def _parse(session: Session, shot: models.Shot, settings: Settings) -> int:
-    """Replace the shot's scope items with what the model finds; return how many."""
-    departments = load_departments(settings.prompts_root)
-    if ROTO_PAINT not in scope_store.enabled_departments(session, departments):
-        raise RuntimeError("roto and paint is turned off in Settings")
-    _fetch_scope(session, shot, settings)
-    typed, _, shot_text = scope_store.level_texts(session, shot)
-    texts = typed | {ScopeLevel.SHOT: shot_text}
-    items = []
-    if any(text.strip() for text in texts.values()):
-        images = representative_frames(settings.data_root / str(shot.id) / "proxy")
-        request = ScopeParseRequest(texts, shot.shot_type, images)
-        prompt = render_scope_prompt(settings.prompts_root / "parse_scope.md", request)
-        items = make_vlm(settings.vlm_backend).parse_scope(request, prompt).items
-    session.execute(delete(models.ScopeItem).where(models.ScopeItem.shot_id == shot.id))
-    session.add_all(models.ScopeItem(shot_id=shot.id, **item.model_dump()) for item in items)
-    return len(items)
-
-
 def run_parse_scope(shot_id: int, job_id: int, settings: Settings | None = None) -> None:
     """Parse one shot's scope and record the outcome on the job."""
     settings = settings or get_settings()
@@ -130,7 +92,7 @@ def run_parse_scope(shot_id: int, job_id: int, settings: Settings | None = None)
         session.commit()
         start = time.monotonic()
         try:
-            count = _parse(session, shot, settings)
+            count = parse_scope(session, shot, settings)
         except Exception as error:
             session.rollback()
             job.state, job.error = JobState.FAILED, str(error) or type(error).__name__
@@ -142,3 +104,51 @@ def run_parse_scope(shot_id: int, job_id: int, settings: Settings | None = None)
         duration = round((time.monotonic() - start) * 1000)
         extra = log | {"model": settings.vlm_backend, "duration_ms": duration}
         logger.info("scope parsed into %d tasks", count, extra=extra)
+
+
+def run_pipeline(
+    shot_id: int,
+    job_id: int,
+    from_step: str = "classify",
+    settings: Settings | None = None,
+    segmenter: SegmenterClient | None = None,
+) -> None:
+    """Annotate one shot (section 6, steps 2 to 9) and record the outcome.
+
+    A shot whose scope holds no roto or paint work finishes without annotations and keeps
+    its `ingested` status.
+    """
+    settings = settings or get_settings()
+    log = {"shot_id": shot_id, "job_id": job_id}
+    with db.new_session() as session:
+        shot = session.get(models.Shot, shot_id)
+        job = session.get(models.Job, job_id)
+        if shot is None or job is None:
+            logger.error("pipeline asked for a shot or job that does not exist", extra=log)
+            return
+        job.state, job.progress, job.error = JobState.RUNNING, 0.0, None
+        shot.status = ShotStatus.PROCESSING
+        session.commit()
+        start = time.monotonic()
+        context = Context(
+            session=session,
+            shot=shot,
+            job=job,
+            settings=settings,
+            vlm=make_vlm(settings.vlm_backend),
+            segmenter=segmenter or HttpSegmenter(settings.segmenter_base_url),
+        )
+        try:
+            has_tasks = run_steps(context, from_step)
+        except Exception as error:
+            session.rollback()
+            job.state, job.error = JobState.FAILED, str(error) or type(error).__name__
+            shot.status = ShotStatus.FAILED
+            session.commit()
+            logger.exception("pipeline failed", extra=log)
+            raise
+        shot.status = ShotStatus.NEEDS_REVIEW if has_tasks else ShotStatus.INGESTED
+        job.state, job.progress = JobState.SUCCEEDED, 1.0
+        session.commit()
+        duration = round((time.monotonic() - start) * 1000)
+        logger.info("pipeline done", extra=log | {"duration_ms": duration})

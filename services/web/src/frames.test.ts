@@ -18,3 +18,8 @@ test('shows ingest progress', () => {
   expect(statusText('ingesting', 0.5)).toBe('ingesting 50%');
   expect(statusText('needs_review', undefined)).toBe('needs review');
 });
+
+test('statusText shows annotation progress', () => {
+  expect(statusText('processing', 0.5)).toBe('annotating 50%');
+  expect(statusText('needs_review', 1)).toBe('needs review');
+});

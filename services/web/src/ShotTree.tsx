@@ -5,9 +5,10 @@ interface Props {
   shows: ShowNode[];
   selected: number | null;
   onSelect: (shotId: number) => void;
+  onRunSequence: (sequenceId: number) => void;
 }
 
-export function ShotTree({ shows, selected, onSelect }: Props) {
+export function ShotTree({ shows, selected, onSelect, onRunSequence }: Props) {
   if (shows.length === 0) return <p className="hint">No shots yet. Use “Add shots”.</p>;
   return (
     <ul className="tree">
@@ -17,16 +18,24 @@ export function ShotTree({ shows, selected, onSelect }: Props) {
           <ul>
             {show.sequences.map((sequence) => (
               <li key={sequence.id}>
-                {sequence.code}
+                {sequence.code}{' '}
+                <button
+                  type="button"
+                  className="small"
+                  title="Find and annotate the roto and paint work of every shot in this sequence"
+                  onClick={() => onRunSequence(sequence.id)}
+                >
+                  Annotate all
+                </button>
                 <ul>
-                  {sequence.shots.map(({ shot, job }) => (
+                  {sequence.shots.map(({ shot, job, pipeline_job: run }) => (
                     <li key={shot.id}>
                       <button
                         type="button"
                         className={shot.id === selected ? 'shot selected' : 'shot'}
                         onClick={() => onSelect(shot.id)}
                       >
-                        {shot.status === 'ingested' && shot.first_frame != null && (
+                        {shot.status !== 'ingesting' && shot.first_frame != null && (
                           <img
                             src={api.frameUrl(shot.id, shot.first_frame, 'thumb', job?.id ?? 0)}
                             alt=""
@@ -34,7 +43,10 @@ export function ShotTree({ shows, selected, onSelect }: Props) {
                         )}
                         <span>{shot.code}</span>
                         <span className="badge">
-                          {statusText(shot.status ?? 'new', job?.progress)}
+                          {statusText(
+                            shot.status ?? 'new',
+                            shot.status === 'processing' ? run?.progress : job?.progress,
+                          )}
                         </span>
                       </button>
                     </li>

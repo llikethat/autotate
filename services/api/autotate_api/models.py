@@ -111,6 +111,11 @@ class Shot(Base):
     format_info: Mapped[str | None] = mapped_column(String(256))
     colorspace: Mapped[str | None] = mapped_column(String(128))
     shot_type: Mapped[s.ShotType] = mapped_column(_enum(s.ShotType), default=s.ShotType.UNKNOWN)
+    camera_motion: Mapped[s.CameraMotion] = mapped_column(
+        _enum(s.CameraMotion), default=s.CameraMotion.UNKNOWN, server_default="unknown"
+    )
+    keyframes: Mapped[list[Any]] = mapped_column(JSON, default=list, server_default="[]")
+    tracker_id: Mapped[str | None] = mapped_column(String(128))
     status: Mapped[s.ShotStatus] = mapped_column(_enum(s.ShotStatus), default=s.ShotStatus.NEW)
 
 

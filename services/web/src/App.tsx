@@ -13,6 +13,7 @@ export function App() {
   const [selected, setSelected] = useState<number | null>(null);
   const [settings, setSettings] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   const refresh = useCallback(() => {
     api
@@ -49,12 +50,26 @@ export function App() {
           </button>
         </div>
         {error && <p className="error">{error}</p>}
+        {notice && <p role="status">{notice}</p>}
         <ShotTree
           shows={shows}
           selected={settings ? null : selected}
           onSelect={(id) => {
             setSelected(id);
             setSettings(false);
+          }}
+          onRunSequence={(id) => {
+            api
+              .runSequence(id)
+              .then((run) => {
+                const skipped = run.skipped.map((s) => `${s.code}: ${s.reason}`).join('; ');
+                setNotice(
+                  `Started ${run.jobs.length} shot${run.jobs.length === 1 ? '' : 's'}.` +
+                    (skipped ? ` Skipped ${skipped}.` : ''),
+                );
+                refresh();
+              })
+              .catch((problem: Error) => setNotice(problem.message));
           }}
         />
       </aside>

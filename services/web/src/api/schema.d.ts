@@ -348,10 +348,135 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/shots/{shot_id}/pipeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Shot
+         * @description Queue the annotation pipeline for one shot.
+         */
+        post: operations["run_shot_shots__shot_id__pipeline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sequences/{sequence_id}/pipeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Sequence
+         * @description Queue one job per shot of a sequence, so one failed shot does not stop the others.
+         */
+        post: operations["run_sequence_sequences__sequence_id__pipeline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shots/{shot_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Review
+         * @description Return a shot's keyframes, annotations, tracks and flags.
+         */
+        get: operations["review_shots__shot_id__review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Annotation */
+        Annotation: {
+            /** Id */
+            id: number;
+            /** Shot Id */
+            shot_id: number;
+            /** Scope Item Id */
+            scope_item_id?: number | null;
+            /** Frame */
+            frame: number;
+            task_type: components["schemas"]["TaskType"];
+            /** Bbox */
+            bbox: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /** Polygon */
+            polygon: components["schemas"]["PolygonPiece"][];
+            /** Mask Path */
+            mask_path?: string | null;
+            /** Label */
+            label: string;
+            /** Instruction */
+            instruction: string;
+            complexity: components["schemas"]["Complexity"];
+            /** Complexity Reasons */
+            complexity_reasons?: components["schemas"]["ComplexityReason"][];
+            /** Confidence */
+            confidence: number;
+            /** @default model */
+            source: components["schemas"]["AnnotationSource"];
+            /** @default proposed */
+            status: components["schemas"]["AnnotationStatus"];
+            /** Track Id */
+            track_id?: number | null;
+            /** Depth Order */
+            depth_order?: number | null;
+        };
+        /**
+         * AnnotationSource
+         * @enum {string}
+         */
+        AnnotationSource: "model" | "human";
+        /**
+         * AnnotationStatus
+         * @enum {string}
+         */
+        AnnotationStatus: "proposed" | "approved" | "rejected";
+        /**
+         * CameraMotion
+         * @enum {string}
+         */
+        CameraMotion: "static" | "moving" | "unknown";
+        /**
+         * Complexity
+         * @enum {string}
+         */
+        Complexity: "low" | "medium" | "high";
+        /**
+         * ComplexityReason
+         * @enum {string}
+         */
+        ComplexityReason: "motion_blur" | "fine_hair" | "transparency" | "occlusion" | "fast_motion" | "soft_focus" | "small_target" | "screen_edge_crossing";
         /** DepartmentSelection */
         DepartmentSelection: {
             /** Enabled */
@@ -370,6 +495,24 @@ export interface components {
             annotates: boolean;
             /** Enabled */
             enabled: boolean;
+        };
+        /** Flag */
+        Flag: {
+            /** Id */
+            id: number;
+            /** Shot Id */
+            shot_id: number;
+            /** Frame */
+            frame: number;
+            /** Bbox */
+            bbox: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /** Note */
+            note: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -474,6 +617,12 @@ export interface components {
             /** Directories */
             directories: string[];
         };
+        /**
+         * PipelineStep
+         * @description Where a run starts. A run always continues to the last step.
+         * @enum {string}
+         */
+        PipelineStep: "classify" | "scope" | "keyframes" | "localize" | "depth" | "verify" | "flags";
         /** PlateCandidate */
         PlateCandidate: {
             kind: components["schemas"]["PlateKind"];
@@ -503,6 +652,41 @@ export interface components {
          * @enum {string}
          */
         PlateRoot: "plates" | "uploads";
+        /**
+         * PolygonPiece
+         * @description One connected piece of an outline: its outer ring and the holes cut out of it.
+         */
+        PolygonPiece: {
+            /** Outer */
+            outer: [
+                number,
+                number
+            ][];
+            /** Holes */
+            holes?: [
+                number,
+                number
+            ][][];
+        };
+        /**
+         * Review
+         * @description What the pipeline proposed for one shot.
+         */
+        Review: {
+            /** Keyframes */
+            keyframes: number[];
+            /** Annotations */
+            annotations: components["schemas"]["Annotation"][];
+            /** Tracks */
+            tracks: components["schemas"]["Track"][];
+            /** Flags */
+            flags: components["schemas"]["Flag"][];
+        };
+        /** RunRequest */
+        RunRequest: {
+            /** @default classify */
+            from_step: components["schemas"]["PipelineStep"];
+        };
         /** ScanRequest */
         ScanRequest: {
             /** @default plates */
@@ -568,6 +752,13 @@ export interface components {
             /** Shots */
             shots: components["schemas"]["ShotSummary"][];
         };
+        /** SequenceRun */
+        SequenceRun: {
+            /** Jobs */
+            jobs: components["schemas"]["Job"][];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedShot"][];
+        };
         /**
          * Shot
          * @description Frame range, size and colour space are unknown until the shot has been ingested.
@@ -602,6 +793,12 @@ export interface components {
             colorspace?: string | null;
             /** @default unknown */
             shot_type: components["schemas"]["ShotType"];
+            /** @default unknown */
+            camera_motion: components["schemas"]["CameraMotion"];
+            /** Keyframes */
+            keyframes?: number[];
+            /** Tracker Id */
+            tracker_id?: string | null;
             /** @default new */
             status: components["schemas"]["ShotStatus"];
         };
@@ -609,6 +806,7 @@ export interface components {
         ShotDetail: {
             shot: components["schemas"]["Shot"];
             job: components["schemas"]["Job"] | null;
+            pipeline_job?: components["schemas"]["Job"] | null;
             /** Frames */
             frames: number[];
         };
@@ -644,6 +842,7 @@ export interface components {
         ShotSummary: {
             shot: components["schemas"]["Shot"];
             job: components["schemas"]["Job"] | null;
+            pipeline_job?: components["schemas"]["Job"] | null;
         };
         /**
          * ShotType
@@ -659,11 +858,36 @@ export interface components {
             /** Sequences */
             sequences: components["schemas"]["SequenceNode"][];
         };
+        /** SkippedShot */
+        SkippedShot: {
+            /** Code */
+            code: string;
+            /** Reason */
+            reason: string;
+        };
         /**
          * TaskType
          * @enum {string}
          */
         TaskType: "roto" | "garbage_matte" | "core_matte" | "paint_marker" | "paint_wire_rig" | "paint_object" | "paint_shadow" | "clean_plate" | "paint_cleanup" | "other";
+        /** Track */
+        Track: {
+            /** Id */
+            id: number;
+            /** Shot Id */
+            shot_id: number;
+            /** Scope Item Id */
+            scope_item_id: number;
+            /** First Frame */
+            first_frame: number;
+            /** Last Frame */
+            last_frame: number;
+            /** Visible Ranges */
+            visible_ranges: [
+                number,
+                number
+            ][];
+        };
         /** UploadState */
         UploadState: {
             /** Received */
@@ -1231,6 +1455,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScopeItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_shot_shots__shot_id__pipeline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_sequence_sequences__sequence_id__pipeline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sequence_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SequenceRun"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_shots__shot_id__review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
                 };
             };
             /** @description Validation Error */

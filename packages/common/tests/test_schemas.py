@@ -45,7 +45,9 @@ def test_annotation_defaults_to_proposed_and_rejects_pixel_coordinates() -> None
         "frame": 1001,
         "task_type": "roto",
         "bbox": (0, 0, 1, 1),
-        "polygon": [(0, 0)],
+        "polygon": [
+            {"outer": [(0, 0), (1, 0), (1, 1)], "holes": [[(0.5, 0.2), (0.8, 0.2), (0.8, 0.6)]]}
+        ],
         "label": "actor",
         "instruction": "Roto the actor.",
         "complexity": "low",
@@ -54,6 +56,8 @@ def test_annotation_defaults_to_proposed_and_rejects_pixel_coordinates() -> None
     assert Annotation.model_validate(data).status == "proposed"
     with pytest.raises(ValidationError):
         Annotation.model_validate(data | {"bbox": (0, 0, 640, 480)})
+    with pytest.raises(ValidationError):
+        Annotation.model_validate(data | {"polygon": [{"outer": [(0, 0), (1, 1)]}]})
 
 
 @pytest.mark.parametrize("backend", ["none", "mock"])

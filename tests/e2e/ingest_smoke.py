@@ -45,7 +45,10 @@ def main() -> None:
         assert (shot["first_frame"], shot["last_frame"]) == (1001, 1016), shot
         assert call(f"/shots/{shot['id']}/frames/1001/proxy.jpg")[:2] == b"\xff\xd8"
     print("ingest ok")
-    check_scope(show["sequences"][0]["shots"][0]["shot"]["id"])
+    sequence = show["sequences"][0]
+    shot_ids = [entry["shot"]["id"] for entry in sequence["shots"]]
+    check_scope(shot_ids[0])
+    check_pipeline(sequence["id"], shot_ids)
 
 
 def check_scope(shot_id: int) -> None:
@@ -63,6 +66,29 @@ def check_scope(shot_id: int) -> None:
         raise AssertionError("scope parsing did not finish")
     assert [i["task_type"] for i in scope["items"]] == ["roto", "paint_marker"], scope
     print("scope ok")
+
+
+def check_pipeline(sequence_id: int, shot_ids: list[int]) -> None:
+    """Annotate the whole sequence with the mock models and read the result."""
+    text = "Roto the actor. Remove the tracking markers."
+    call(f"/scope/sequence/{sequence_id}", {"text": text}, "PUT")
+    run = json.loads(call(f"/sequences/{sequence_id}/pipeline", {}))
+    assert len(run["jobs"]) == len(shot_ids), run
+    for _ in range(180):
+        tree = json.loads(call("/tree"))
+        show = next(s for s in tree if s["code"] == "smoke")
+        jobs = [s["pipeline_job"] for s in show["sequences"][0]["shots"]]
+        assert not any(j["state"] == "failed" for j in jobs), jobs
+        if all(j["state"] == "succeeded" for j in jobs):
+            break
+        time.sleep(1)
+    else:
+        raise AssertionError("the pipeline did not finish")
+    for shot_id in shot_ids:
+        review = json.loads(call(f"/shots/{shot_id}/review"))
+        assert review["keyframes"] and review["tracks"] and review["flags"], review
+        assert {a["status"] for a in review["annotations"]} == {"proposed"}, review
+    print("pipeline ok")
 
 
 if __name__ == "__main__":

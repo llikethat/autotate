@@ -3,7 +3,7 @@
 from celery import Celery
 from celery.signals import setup_logging
 
-from autotate_worker.tasks import run_ingest, run_parse_scope
+from autotate_worker.tasks import run_ingest, run_parse_scope, run_pipeline
 from common.config import get_settings
 from common.logging import configure_logging
 
@@ -37,3 +37,9 @@ def ingest(shot_id: int, job_id: int) -> None:
 def parse_scope(shot_id: int, job_id: int) -> None:
     """Turn the shot's scope text into roto and paint tasks (section 6, step 3)."""
     run_parse_scope(shot_id, job_id)
+
+
+@app.task(name="autotate.pipeline")
+def pipeline(shot_id: int, job_id: int, from_step: str = "classify") -> None:
+    """Annotate one shot, from the given step to the end (section 6, steps 2 to 9)."""
+    run_pipeline(shot_id, job_id, from_step)

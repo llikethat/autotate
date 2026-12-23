@@ -25,6 +25,12 @@ class ShotType(StrEnum):
     UNKNOWN = "unknown"
 
 
+class CameraMotion(StrEnum):
+    STATIC = "static"
+    MOVING = "moving"
+    UNKNOWN = "unknown"
+
+
 class ShotStatus(StrEnum):
     NEW = "new"
     INGESTING = "ingesting"
@@ -157,6 +163,10 @@ class Shot(Schema):
     format_info: str | None = None
     colorspace: str | None = None
     shot_type: ShotType = ShotType.UNKNOWN
+    camera_motion: CameraMotion = CameraMotion.UNKNOWN
+    keyframes: list[int] = Field(default_factory=list)
+    """Real frame numbers where detection runs. Empty until keyframes are selected."""
+    tracker_id: str | None = None
     status: ShotStatus = ShotStatus.NEW
 
     @model_validator(mode="after")
@@ -197,6 +207,13 @@ class Track(Schema):
     visible_ranges: list[tuple[int, int]]
 
 
+class PolygonPiece(BaseModel):
+    """One connected piece of an outline: its outer ring and the holes cut out of it."""
+
+    outer: list[Point] = Field(min_length=3)
+    holes: list[list[Point]] = Field(default_factory=list)
+
+
 class Annotation(Schema):
     id: int
     shot_id: int
@@ -204,7 +221,8 @@ class Annotation(Schema):
     frame: int
     task_type: TaskType
     bbox: BBox
-    polygon: list[Point]
+    polygon: list[PolygonPiece]
+    """Every piece of the outline. An object split in two has two pieces."""
     mask_path: str | None = None
     label: str
     instruction: str

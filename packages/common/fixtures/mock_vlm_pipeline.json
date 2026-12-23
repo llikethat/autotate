@@ -1,0 +1,18 @@
+{
+  "comment": "Fixed answers of the mock VLM for verifying candidates and flagging unlisted items.",
+  "instructions": {
+    "roto": "Roto the {phrase} for its whole visible range. Keep the edge tight and animate with the motion.",
+    "garbage_matte": "Draw a loose garbage matte around the {phrase}. Stay clear of the edge.",
+    "core_matte": "Draw a solid core matte inside the {phrase}. Stay inside the edge.",
+    "paint_marker": "Paint out the {phrase} and match the screen colour around it.",
+    "paint_wire_rig": "Paint out the {phrase} on every frame where it is visible.",
+    "paint_object": "Paint out the {phrase} and rebuild the background behind it.",
+    "paint_shadow": "Remove the {phrase} and keep the surface texture under it.",
+    "clean_plate": "Deliver a clean plate of this area with nothing in front of the background.",
+    "paint_cleanup": "Clean up the {phrase}.",
+    "other": "Review the {phrase} with the supervisor."
+  },
+  "flags": [
+    { "phrase": "light stand", "note": "A light stand is visible and is not in the written scope." }
+  ]
+}

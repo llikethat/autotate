@@ -43,6 +43,9 @@ class ImportResult(BaseModel):
 class ShotSummary(BaseModel):
     shot: s.Shot
     job: s.Job | None
+    """The latest ingest job."""
+    pipeline_job: s.Job | None = None
+    """The latest annotation job."""
 
 
 class SequenceNode(BaseModel):
@@ -140,8 +143,8 @@ def import_shots(
     return result
 
 
-def _latest_ingest_jobs(session: Session) -> dict[int, s.Job]:
-    query = select(models.Job).where(models.Job.kind == "ingest").order_by(models.Job.id)
+def _latest_jobs(session: Session, kind: str) -> dict[int, s.Job]:
+    query = select(models.Job).where(models.Job.kind == kind).order_by(models.Job.id)
     jobs = session.scalars(query)
     return {job.shot_id: s.Job.model_validate(job) for job in jobs}
 
@@ -149,10 +152,14 @@ def _latest_ingest_jobs(session: Session) -> dict[int, s.Job]:
 @router.get("/tree", response_model=list[ShowNode])
 def tree(session: SessionDep) -> list[ShowNode]:
     """Return every show with its sequences, shots and latest job."""
-    jobs = _latest_ingest_jobs(session)
+    jobs, pipeline_jobs = _latest_jobs(session, "ingest"), _latest_jobs(session, "pipeline")
     shots: dict[int, list[ShotSummary]] = {}
     for shot in session.scalars(select(models.Shot).order_by(models.Shot.code)):
-        summary = ShotSummary(shot=s.Shot.model_validate(shot), job=jobs.get(shot.id))
+        summary = ShotSummary(
+            shot=s.Shot.model_validate(shot),
+            job=jobs.get(shot.id),
+            pipeline_job=pipeline_jobs.get(shot.id),
+        )
         shots.setdefault(shot.sequence_id, []).append(summary)
     sequences: dict[int, list[SequenceNode]] = {}
     for seq in session.scalars(select(models.Sequence).order_by(models.Sequence.code)):
@@ -176,11 +183,13 @@ def shot_detail(shot_id: int, session: SessionDep, settings: SettingsDep) -> Sho
     """Return a shot, its latest job and the frames that can be viewed."""
     shot = _shot(session, shot_id)
     job = latest_job(session, shot_id, "ingest")
+    pipeline_job = latest_job(session, shot_id, "pipeline")
     proxies = settings.data_root / str(shot_id) / ImageSize.PROXY
     frames = sorted(int(p.stem) for p in proxies.glob("*.jpg")) if proxies.is_dir() else []
     return ShotDetail(
         shot=s.Shot.model_validate(shot),
         job=s.Job.model_validate(job) if job else None,
+        pipeline_job=s.Job.model_validate(pipeline_job) if pipeline_job else None,
         frames=frames,
     )
 

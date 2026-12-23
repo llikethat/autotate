@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from autotate_api import models
 from autotate_worker.tasks import run_parse_scope
 from common.config import Settings
+from common.schemas import JobState
 
 from .conftest import FakeQueue, import_body
 
@@ -17,7 +18,7 @@ def make_shot(client: TestClient, database: Session) -> int:
     shot = database.get_one(models.Shot, shot_id)
     shot.first_frame = 1001
     for job in database.query(models.Job):
-        job.state = "succeeded"
+        job.state = JobState.SUCCEEDED
     database.commit()
     return shot_id
 

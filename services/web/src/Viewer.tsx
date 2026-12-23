@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { api, type ShotDetail } from './api/client';
+import { api, type Review, type ShotDetail } from './api/client';
 import { nearestFrame, statusText, stepFrame } from './frames';
+import { Overlay } from './Overlay';
+import { Proposals } from './Proposals';
 import { ScopePanel } from './ScopePanel';
 
 const DEFAULT_FPS = 24;
@@ -60,7 +62,7 @@ function ColorspaceForm({ detail, onQueued }: { detail: ShotDetail; onQueued: ()
   );
 }
 
-function Player({ detail }: { detail: ShotDetail }) {
+function Player({ detail, review }: { detail: ShotDetail; review: Review | null }) {
   const { shot, frames, job } = detail;
   const [frame, setFrame] = useState(frames[0] ?? 0);
   const [playing, setPlaying] = useState(false);
@@ -73,9 +75,10 @@ function Player({ detail }: { detail: ShotDetail }) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      // Keys typed into a form field or pressed on a button belong to that control.
+      // Keys typed into a form field belong to it, and Space on a button presses the button.
       const target = event.target as HTMLElement;
-      if (target.closest('textarea, select, button, summary, input:not([type="range"])')) return;
+      if (target.closest('textarea, select, input:not([type="range"])')) return;
+      if (event.key === ' ' && target.closest('button, summary')) return;
       const step = event.shiftKey ? 10 : 1;
       if (event.key === 'ArrowRight') setFrame((f) => stepFrame(frames, f, step));
       else if (event.key === 'ArrowLeft') setFrame((f) => stepFrame(frames, f, -step));
@@ -108,7 +111,15 @@ function Player({ detail }: { detail: ShotDetail }) {
 
   return (
     <div>
-      <img className="plate" src={url(current)} alt={`${shot.code} frame ${current}`} />
+      <div className="stage">
+        <img className="plate" src={url(current)} alt={`${shot.code} frame ${current}`} />
+        {review && (
+          <Overlay
+            annotations={review.annotations.filter((a) => a.frame === current)}
+            flags={review.flags.filter((f) => f.frame === current)}
+          />
+        )}
+      </div>
       <div className="row">
         <button type="button" onClick={() => setPlaying((p) => !p)}>
           {playing ? 'Pause' : 'Play'}
@@ -125,6 +136,25 @@ function Player({ detail }: { detail: ShotDetail }) {
         <strong className="frame-number">{current}</strong>
       </div>
       <p className="hint">←/→ one frame, with Shift ten frames, Space plays.</p>
+      {review && review.keyframes.length > 0 && (
+        <div className="row">
+          <span className="hint">Keyframes</span>
+          {review.keyframes.map((key) => (
+            <button
+              key={key}
+              type="button"
+              className={key === current ? 'small selected' : 'small'}
+              onClick={() => {
+                setPlaying(false);
+                setFrame(key);
+              }}
+            >
+              {key}
+            </button>
+          ))}
+        </div>
+      )}
+      {review && <Proposals review={review} frame={current} onFrame={setFrame} />}
     </div>
   );
 }
@@ -145,12 +175,31 @@ export function Viewer({ shotId }: { shotId: number }) {
 
   useEffect(() => load(), [load]);
 
-  const busy = detail?.job?.state === 'queued' || detail?.job?.state === 'running';
+  const active = (state: string | undefined) => state === 'queued' || state === 'running';
+  const busy = active(detail?.job?.state);
+  const run = detail?.pipeline_job;
+  const annotating = active(run?.state);
+  const [review, setReview] = useState<Review | null>(null);
+  const [runError, setRunError] = useState('');
+
   useEffect(() => {
-    if (!busy) return;
+    let current = true;
+    api
+      .review(shotId)
+      .then((next) => {
+        if (current) setReview(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [shotId, run?.id, run?.state]);
+
+  useEffect(() => {
+    if (!busy && !annotating) return;
     const timer = setInterval(load, 1000);
     return () => clearInterval(timer);
-  }, [busy, load]);
+  }, [busy, annotating, load]);
 
   if (error) return <p className="error">{error}</p>;
   if (!detail) return <p>Loading…</p>;
@@ -160,11 +209,36 @@ export function Viewer({ shotId }: { shotId: number }) {
       <h2>
         {shot.code} <span className="badge">{statusText(shot.status ?? 'new', job?.progress)}</span>
       </h2>
-      {job?.error && <p className="error">{job.error}</p>}
+      {job?.state === 'failed' && job.error && <p className="error">{job.error}</p>}
       {shot.missing_frames && shot.missing_frames.length > 0 && (
         <p className="warning">Missing frames: {shot.missing_frames.join(', ')}</p>
       )}
-      {!busy && frames.length > 0 && <Player key={`${shot.id}-${job?.id}`} detail={detail} />}
+      {!busy && frames.length > 0 && (
+        <Player key={`${shot.id}-${job?.id}`} detail={detail} review={review} />
+      )}
+      <div className="row">
+        <button
+          type="button"
+          disabled={busy || annotating || shot.first_frame == null}
+          onClick={() => {
+            setRunError('');
+            api
+              .runShot(shot.id)
+              .then(load)
+              .catch((problem: Error) => setRunError(problem.message));
+          }}
+        >
+          Annotate this shot
+        </button>
+        <span role="status">
+          {annotating ? `Annotating ${Math.round((run?.progress ?? 0) * 100)}%` : ''}
+        </span>
+        <span className="hint">
+          Uses the tasks below. If there are none, it reads the scope first.
+        </span>
+        {run?.state === 'failed' && <span className="error">{run.error}</span>}
+        {runError && <span className="error">{runError}</span>}
+      </div>
       <ScopePanel shotId={shot.id} ingested={shot.first_frame != null} />
       <Details detail={detail} />
       <ColorspaceForm key={shot.id} detail={detail} onQueued={load} />

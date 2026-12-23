@@ -97,7 +97,7 @@ def shot_scope(shot_id: int, session: SessionDep) -> ShotScope:
     query = select(models.ScopeItem).where(models.ScopeItem.shot_id == shot_id)
     ordered = query.order_by(models.ScopeItem.priority, models.ScopeItem.id)
     items = [s.ScopeItem.model_validate(row) for row in session.scalars(ordered)]
-    job = latest_job(session, shot_id, "parse_scope")
+    job = latest_job(session, shot_id, "parse_scope", "pipeline")
     return ShotScope(
         levels=[LevelScope(level=k, owner_id=v, text=typed[k]) for k, v in owners.items()],
         fetched=fetched,

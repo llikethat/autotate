@@ -1,10 +1,13 @@
 """Mask run-length encoding (column-major, first run is background)."""
 
 import numpy as np
+from numpy.typing import NDArray
 
-from autotate_segmenter.interfaces import Mask
 from common.geometry import BBox, bbox_from_pixels
 from common.segmentation import MaskRle
+
+Mask = NDArray[np.bool_]
+"""Boolean array of shape (height, width)."""
 
 
 def encode(mask: Mask) -> MaskRle:

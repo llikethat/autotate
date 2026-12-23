@@ -99,3 +99,23 @@ They stay unless one causes a technical problem.
 - **No `openai` dependency yet.** The real client, structured output and retry arrive in Phase 6.
 - **Loose uploads** are stored as `folder/shot/file`: one shot per video, and one per image name
   without its frame number.
+
+## Phase 3
+- **The steps run one after another inside one Celery task per shot** (`autotate.pipeline`), not
+  as one Celery task per step. Each step still commits before the next and a run can start at
+  any step (`from_step`). This keeps one job per shot. It differs from CLAUDE.md section 6.
+- **Candidate regions between localize and verify are a JSON file** under
+  `DATA_ROOT/{shot_id}/pipeline/`, because they are not part of the data model.
+- **Running again replaces proposed model annotations, tracks and flags.** Approved and
+  human annotations stay, without a track.
+- **The scope step keeps existing tasks,** so hand edits survive a run. Use "Find roto and paint
+  work" to parse again.
+- **Outlines are traced in NumPy** (`common/polygons.py`), with no new dependency.
+- **The worker calls the segmenter with `urllib`,** with no new dependency.
+- **Keyframe analysis uses the thumbnails** at 160 px wide. ASSUMPTION: a difference peak counts
+  when it is one standard deviation above the mean.
+- **Screen check bands (ASSUMPTION):** green hue 75 to 165 degrees, blue 190 to 260, saturation
+  above 39%, value above 20%.
+- **Depth maps: a larger value is farther.** The real MoGe wrapper must follow this (Phase 6).
+- **Outlines are shown read-only on keyframes already,** so a run can be checked. Editing and
+  approval are Phase 4.

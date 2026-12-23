@@ -20,6 +20,10 @@ export type ScopeLevel = Schemas['ScopeLevel'];
 export type ScopeItem = Schemas['ScopeItem'];
 export type ScopeItemFields = Schemas['ScopeItemFields'];
 export type TaskType = Schemas['TaskType'];
+export type Review = Schemas['Review'];
+export type Annotation = Schemas['Annotation'];
+export type Flag = Schemas['Flag'];
+export type SequenceRun = Schemas['SequenceRun'];
 
 export class ApiError extends Error {
   constructor(
@@ -76,6 +80,9 @@ export const api = {
   updateItem: (id: number, item: ScopeItemFields) =>
     post<ScopeItem>(`/scope-items/${id}`, item, 'PUT'),
   deleteItem: (id: number) => request<ScopeItem>(`/scope-items/${id}`, { method: 'DELETE' }),
+  review: (id: number) => request<Review>(`/shots/${id}/review`),
+  runShot: (id: number) => post<Job>(`/shots/${id}/pipeline`, {}),
+  runSequence: (id: number) => post<SequenceRun>(`/sequences/${id}/pipeline`, {}),
   frameUrl: (id: number, frame: number, size: 'proxy' | 'thumb', version: number) =>
     `/api/shots/${id}/frames/${frame}/${size}.jpg?v=${version}`,
 };

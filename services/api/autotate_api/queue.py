@@ -17,6 +17,10 @@ class JobQueue(Protocol):
         """Queue scope parsing of one shot."""
         ...
 
+    def pipeline(self, shot_id: int, job_id: int, from_step: str) -> None:
+        """Queue the annotation pipeline of one shot, starting at one step."""
+        ...
+
 
 class CeleryQueue:
     def __init__(self, url: str) -> None:
@@ -29,6 +33,10 @@ class CeleryQueue:
     def parse_scope(self, shot_id: int, job_id: int) -> None:
         """Queue scope parsing of one shot."""
         self._app.send_task("autotate.parse_scope", args=[shot_id, job_id])
+
+    def pipeline(self, shot_id: int, job_id: int, from_step: str) -> None:
+        """Queue the annotation pipeline of one shot, starting at one step."""
+        self._app.send_task("autotate.pipeline", args=[shot_id, job_id, from_step])
 
 
 @lru_cache

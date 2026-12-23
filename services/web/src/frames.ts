@@ -18,5 +18,8 @@ export function statusText(status: string, progress: number | undefined): string
   if (status === 'ingesting' && progress !== undefined) {
     return `ingesting ${Math.round(progress * 100)}%`;
   }
+  if (status === 'processing') {
+    return progress === undefined ? 'annotating' : `annotating ${Math.round(progress * 100)}%`;
+  }
   return status.replace('_', ' ');
 }

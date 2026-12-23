@@ -57,7 +57,7 @@ def queue_job(
     return job
 
 
-def latest_job(session: Session, shot_id: int, kind: str) -> models.Job | None:
-    """Return the newest job of one kind for a shot."""
-    query = select(models.Job).where(models.Job.shot_id == shot_id, models.Job.kind == kind)
+def latest_job(session: Session, shot_id: int, *kinds: str) -> models.Job | None:
+    """Return the newest job of the given kinds for a shot."""
+    query = select(models.Job).where(models.Job.shot_id == shot_id, models.Job.kind.in_(kinds))
     return session.scalars(query.order_by(models.Job.id.desc())).first()

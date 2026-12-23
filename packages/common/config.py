@@ -45,6 +45,8 @@ class Settings(BaseSettings):
 
     max_keyframes: int = Field(default=12, ge=3)
     chroma_threshold: float = Field(default=0.25, ge=0.0, le=1.0)
+    camera_static_threshold: float = Field(default=0.02, ge=0.0, le=1.0)
+    keyframe_view_shift: float = Field(default=0.15, gt=0.0, le=1.0)
 
 
 @lru_cache
