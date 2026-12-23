@@ -7,8 +7,8 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from autotate_segmenter.main import create_app
-from autotate_segmenter.rle import decode, encode
 from common.config import Settings
+from common.rle import decode, encode
 
 FRAMES = range(1001, 1005)
 

@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Any, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -25,6 +25,12 @@ class ShotType(StrEnum):
     UNKNOWN = "unknown"
 
 
+class CameraMotion(StrEnum):
+    STATIC = "static"
+    MOVING = "moving"
+    UNKNOWN = "unknown"
+
+
 class ShotStatus(StrEnum):
     NEW = "new"
     INGESTING = "ingesting"
@@ -42,6 +48,8 @@ class TaskType(StrEnum):
     PAINT_MARKER = "paint_marker"
     PAINT_WIRE_RIG = "paint_wire_rig"
     PAINT_OBJECT = "paint_object"
+    PAINT_SHADOW = "paint_shadow"
+    CLEAN_PLATE = "clean_plate"
     PAINT_CLEANUP = "paint_cleanup"
     OTHER = "other"
 
@@ -81,6 +89,25 @@ class JobState(StrEnum):
     FAILED = "failed"
 
 
+class PlateKind(StrEnum):
+    SEQUENCE = "sequence"
+    VIDEO = "video"
+
+
+class PlateRoot(StrEnum):
+    PLATES = "plates"
+    """The studio share, PLATES_ROOT. Read-only."""
+    UPLOADS = "uploads"
+    """Files uploaded through the web UI, UPLOADS_ROOT."""
+
+
+class ScopeSourceName(StrEnum):
+    TYPED = "typed"
+    STUDIO_API = "studio_api"
+    """The studio's in-house API. Not built here; added later in the studio environment."""
+    MOCK = "mock"
+
+
 class Schema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -100,44 +127,75 @@ class ScopeDoc(Schema):
     id: int
     level: ScopeLevel
     owner_id: int
+    department: str | None = None
+    source: ScopeSourceName = ScopeSourceName.TYPED
+    external_ref: str | None = None
     raw_text: str
     created_at: datetime
 
 
+class Department(BaseModel):
+    code: str
+    name: str
+    annotates: bool = False
+
+
+class AppSetting(Schema):
+    key: str
+    value: Any
+
+
 class Shot(Schema):
+    """Frame range, size and colour space are unknown until the shot has been ingested."""
+
     id: int
     sequence_id: int
     code: str
+    plate_root: PlateRoot = PlateRoot.PLATES
     plate_path: str
-    first_frame: int
-    last_frame: int
-    width: int = Field(gt=0)
-    height: int = Field(gt=0)
-    colorspace: str
+    plate_kind: PlateKind
+    first_frame: int | None = None
+    last_frame: int | None = None
+    width: int | None = Field(default=None, gt=0)
+    height: int | None = Field(default=None, gt=0)
+    fps: float | None = Field(default=None, gt=0)
+    missing_frames: list[int] = Field(default_factory=list)
+    format_info: str | None = None
+    colorspace: str | None = None
     shot_type: ShotType = ShotType.UNKNOWN
+    camera_motion: CameraMotion = CameraMotion.UNKNOWN
+    keyframes: list[int] = Field(default_factory=list)
+    """Real frame numbers where detection runs. Empty until keyframes are selected."""
+    tracker_id: str | None = None
     status: ShotStatus = ShotStatus.NEW
 
     @model_validator(mode="after")
     def _frame_order(self) -> "Shot":
-        if self.last_frame < self.first_frame:
+        first, last = self.first_frame, self.last_frame
+        if first is not None and last is not None and last < first:
             raise ValueError("last_frame must not be before first_frame")
         return self
 
 
-class ScopeItem(Schema):
-    id: int
-    shot_id: int
+class ScopeItemFields(Schema):
+    """What a supervisor or the model states about one task."""
+
     task_type: TaskType
     target_phrase: str
     description: str
-    priority: int
-    source_level: ScopeLevel
+    priority: int = Field(ge=1)
 
     @model_validator(mode="after")
-    def _phrase_length(self) -> "ScopeItem":
+    def _phrase_length(self) -> Self:
         if not 1 <= len(self.target_phrase.split()) <= 5:
             raise ValueError("target_phrase must be 1 to 5 words")
         return self
+
+
+class ScopeItem(ScopeItemFields):
+    id: int
+    shot_id: int
+    source_level: ScopeLevel
 
 
 class Track(Schema):
@@ -149,6 +207,13 @@ class Track(Schema):
     visible_ranges: list[tuple[int, int]]
 
 
+class PolygonPiece(BaseModel):
+    """One connected piece of an outline: its outer ring and the holes cut out of it."""
+
+    outer: list[Point] = Field(min_length=3)
+    holes: list[list[Point]] = Field(default_factory=list)
+
+
 class Annotation(Schema):
     id: int
     shot_id: int
@@ -156,7 +221,8 @@ class Annotation(Schema):
     frame: int
     task_type: TaskType
     bbox: BBox
-    polygon: list[Point]
+    polygon: list[PolygonPiece]
+    """Every piece of the outline. An object split in two has two pieces."""
     mask_path: str | None = None
     label: str
     instruction: str

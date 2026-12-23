@@ -28,12 +28,24 @@ def test_migration_matches_models_and_reverses(
     engine.dispose()
 
 
+TABLE_NAMES = {"ScopeDoc": "scope_doc", "ScopeItem": "scope_item", "AppSetting": "app_setting"}
+
+
 @pytest.mark.parametrize(
     "name",
-    ["Show", "Sequence", "ScopeDoc", "Shot", "ScopeItem", "Track", "Annotation", "Flag", "Job"],
+    [
+        "Show",
+        "Sequence",
+        "ScopeDoc",
+        "Shot",
+        "ScopeItem",
+        "Track",
+        "Annotation",
+        "Flag",
+        "Job",
+        "AppSetting",
+    ],
 )
 def test_table_columns_match_schema_fields(name: str) -> None:
-    table = Base.metadata.tables[
-        {"ScopeDoc": "scope_doc", "ScopeItem": "scope_item"}.get(name, name.lower())
-    ]
+    table = Base.metadata.tables[TABLE_NAMES.get(name, name.lower())]
     assert set(table.columns.keys()) == set(getattr(schemas, name).model_fields)

@@ -7,8 +7,9 @@ import numpy as np
 from numpy.typing import NDArray
 from PIL import Image
 
-from autotate_segmenter.interfaces import Box, Mask
+from autotate_segmenter.interfaces import Box
 from common.geometry import bbox_to_pixels
+from common.rle import Mask
 
 
 def _image_size(path: Path) -> tuple[int, int]:

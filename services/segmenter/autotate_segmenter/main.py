@@ -12,19 +12,17 @@ from fastapi import FastAPI, HTTPException
 from PIL import Image
 
 from autotate_segmenter.backends import Backends, load_backends
-from autotate_segmenter.interfaces import Box, Mask
-from autotate_segmenter.rle import encode, mask_bbox
+from autotate_segmenter.tracking import detect_masks, track_phrase
 from common.config import Settings, get_settings
 from common.logging import configure_logging
+from common.rle import encode, mask_bbox
 from common.schemas import Health
 from common.segmentation import (
     DepthRequest,
     DepthResponse,
     Detection,
-    FrameDetection,
     ImageRequest,
     ImageResponse,
-    Instance,
     PhraseResult,
     VideoRequest,
     VideoResponse,
@@ -44,17 +42,21 @@ def _inside_data_root(path: str, settings: Settings) -> Path:
     return resolved
 
 
-def _proxy_frames(directory: Path, first: int, last: int) -> dict[int, Path]:
-    """Map frame number to proxy file. The frame number is the digits that end the file name."""
+def _proxy_frames(request: VideoRequest, directory: Path) -> dict[int, Path]:
+    """Map frame number to proxy file. The frame number is the digits that end the file name.
+
+    Frames missing from the plate are left out; every keyframe must exist.
+    """
+    first, last, keyframes = request.first_frame, request.last_frame, request.keyframes
     frames: dict[int, Path] = {}
     for path in directory.iterdir():
         stem = path.stem
         digits = stem[len(stem.rstrip("0123456789")) :]
         if path.suffix.lower() in IMAGE_SUFFIXES and digits and first <= int(digits) <= last:
             frames[int(digits)] = path
-    missing = [n for n in range(first, last + 1) if n not in frames]
+    missing = [n for n in keyframes if n not in frames]
     if missing:
-        raise HTTPException(404, f"proxy frames missing, first is {missing[0]}")
+        raise HTTPException(404, f"proxy frames missing for keyframes, first is {missing[0]}")
     return frames
 
 
@@ -78,12 +80,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(503, "models are not loaded yet")
         return loaded[0]
 
-    def detection(mask: Mask, box: Box) -> Detection | None:
-        bbox = mask_bbox(mask)
-        if bbox is None:
-            return None
-        return Detection(mask_rle=encode(mask), bbox=bbox, score=box.score)
-
     @app.get("/healthz", response_model=Health)
     def healthz() -> Health:
         """Return liveness of the segmenter process."""
@@ -102,34 +98,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         image = _inside_data_root(request.image_path, settings)
         results = []
         for phrase in request.phrases:
-            boxes = models.detector.detect(image, phrase)
-            masks = models.segmenter.segment(image, boxes)
-            found = [detection(m, b) for m, b in zip(masks, boxes, strict=True)]
-            results.append(PhraseResult(phrase=phrase, detections=[d for d in found if d]))
+            found = [
+                Detection(mask_rle=encode(mask), bbox=bbox, score=box.score)
+                for mask, box in detect_masks(models, image, phrase)
+                if (bbox := mask_bbox(mask)) is not None
+            ]
+            results.append(PhraseResult(phrase=phrase, detections=found))
         return ImageResponse(results=results)
 
     @app.post("/v1/segment/video", response_model=VideoResponse)
     def segment_video(request: VideoRequest) -> VideoResponse:
-        """Detect on the first keyframe and propagate through the shot.
-
-        Re-detection on later keyframes (section 6, step 5.4) is added in Phase 3.
-        """
+        """Detect on the keyframes and track every object through the shot."""
         models = backends()
         directory = _inside_data_root(request.proxy_dir, settings)
-        frames = _proxy_frames(directory, request.first_frame, request.last_frame)
+        frames = _proxy_frames(request, directory)
         start = time.monotonic()
         with video_lock:
-            seed_frame = min(request.keyframes)
-            boxes = models.detector.detect(frames[seed_frame], request.phrase)
-            seeds = models.segmenter.segment(frames[seed_frame], boxes)
-            instances = []
-            for seed, box in zip(seeds, boxes, strict=True):
-                tracked = []
-                for frame, mask in models.segmenter.propagate(frames, seed_frame, seed).items():
-                    found = detection(mask, box)
-                    if found:
-                        tracked.append(FrameDetection(frame=frame, **found.model_dump()))
-                instances.append(Instance(frames=tracked))
+            instances = track_phrase(models, frames, request.keyframes, request.phrase)
         logger.info(
             "video segmentation done",
             extra={

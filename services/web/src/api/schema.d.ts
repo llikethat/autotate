@@ -24,16 +24,889 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/browse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Browse
+         * @description List the subfolders of a folder under the chosen root.
+         */
+        get: operations["browse_browse_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan
+         * @description Scan a sequence folder: each subfolder is a shot.
+         */
+        post: operations["scan_scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/uploads/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Upload Status
+         * @description Return how much of a file has arrived, so an interrupted upload can resume.
+         */
+        get: operations["upload_status_uploads_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/uploads/chunk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload Chunk
+         * @description Append one chunk (the raw request body) to a file under UPLOADS_ROOT.
+         */
+        put: operations["upload_chunk_uploads_chunk_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Shots
+         * @description Create the confirmed shots of a sequence and queue their ingest.
+         */
+        post: operations["import_shots_imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tree
+         * @description Return every show with its sequences, shots and latest job.
+         */
+        get: operations["tree_tree_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shots/{shot_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shot Detail
+         * @description Return a shot, its latest job and the frames that can be viewed.
+         */
+        get: operations["shot_detail_shots__shot_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shots/{shot_id}/ingest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ingest Again
+         * @description Run ingest again, optionally with another colour space.
+         */
+        post: operations["ingest_again_shots__shot_id__ingest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shots/{shot_id}/frames/{frame}/{size}.jpg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Frame Image
+         * @description Serve one proxy or thumbnail.
+         */
+        get: operations["frame_image_shots__shot_id__frames__frame___size__jpg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Departments
+         * @description List the studio's departments and which are enabled.
+         */
+        get: operations["departments_departments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Select Departments
+         * @description Save which departments are enabled.
+         */
+        put: operations["select_departments_settings_departments_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shots/{shot_id}/scope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shot Scope
+         * @description Return a shot's scope text at each level, the merged text and its tasks.
+         */
+        get: operations["shot_scope_shots__shot_id__scope_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scope/{level}/{owner_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Scope
+         * @description Save the typed scope of a show, sequence or shot. Empty text removes it.
+         */
+        put: operations["save_scope_scope__level___owner_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shots/{shot_id}/scope/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Scope
+         * @description Queue scope parsing. It replaces the shot's tasks.
+         */
+        post: operations["parse_scope_shots__shot_id__scope_parse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shots/{shot_id}/scope-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Item
+         * @description Add a task by hand.
+         */
+        post: operations["add_item_shots__shot_id__scope_items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scope-items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Item
+         * @description Change a task.
+         */
+        put: operations["update_item_scope_items__item_id__put"];
+        post?: never;
+        /**
+         * Delete Item
+         * @description Delete a task and return what it was.
+         */
+        delete: operations["delete_item_scope_items__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shots/{shot_id}/pipeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Shot
+         * @description Queue the annotation pipeline for one shot.
+         */
+        post: operations["run_shot_shots__shot_id__pipeline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sequences/{sequence_id}/pipeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Sequence
+         * @description Queue one job per shot of a sequence, so one failed shot does not stop the others.
+         */
+        post: operations["run_sequence_sequences__sequence_id__pipeline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shots/{shot_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Review
+         * @description Return a shot's keyframes, annotations, tracks and flags.
+         */
+        get: operations["review_shots__shot_id__review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Annotation */
+        Annotation: {
+            /** Id */
+            id: number;
+            /** Shot Id */
+            shot_id: number;
+            /** Scope Item Id */
+            scope_item_id?: number | null;
+            /** Frame */
+            frame: number;
+            task_type: components["schemas"]["TaskType"];
+            /** Bbox */
+            bbox: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /** Polygon */
+            polygon: components["schemas"]["PolygonPiece"][];
+            /** Mask Path */
+            mask_path?: string | null;
+            /** Label */
+            label: string;
+            /** Instruction */
+            instruction: string;
+            complexity: components["schemas"]["Complexity"];
+            /** Complexity Reasons */
+            complexity_reasons?: components["schemas"]["ComplexityReason"][];
+            /** Confidence */
+            confidence: number;
+            /** @default model */
+            source: components["schemas"]["AnnotationSource"];
+            /** @default proposed */
+            status: components["schemas"]["AnnotationStatus"];
+            /** Track Id */
+            track_id?: number | null;
+            /** Depth Order */
+            depth_order?: number | null;
+        };
+        /**
+         * AnnotationSource
+         * @enum {string}
+         */
+        AnnotationSource: "model" | "human";
+        /**
+         * AnnotationStatus
+         * @enum {string}
+         */
+        AnnotationStatus: "proposed" | "approved" | "rejected";
+        /**
+         * CameraMotion
+         * @enum {string}
+         */
+        CameraMotion: "static" | "moving" | "unknown";
+        /**
+         * Complexity
+         * @enum {string}
+         */
+        Complexity: "low" | "medium" | "high";
+        /**
+         * ComplexityReason
+         * @enum {string}
+         */
+        ComplexityReason: "motion_blur" | "fine_hair" | "transparency" | "occlusion" | "fast_motion" | "soft_focus" | "small_target" | "screen_edge_crossing";
+        /** DepartmentSelection */
+        DepartmentSelection: {
+            /** Enabled */
+            enabled: string[];
+        };
+        /** DepartmentState */
+        DepartmentState: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /**
+             * Annotates
+             * @default false
+             */
+            annotates: boolean;
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** Flag */
+        Flag: {
+            /** Id */
+            id: number;
+            /** Shot Id */
+            shot_id: number;
+            /** Frame */
+            frame: number;
+            /** Bbox */
+            bbox: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /** Note */
+            note: string;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /** Health */
         Health: {
             /** Status */
             status: string;
             /** Service */
             service: string;
+        };
+        /**
+         * ImageSize
+         * @enum {string}
+         */
+        ImageSize: "proxy" | "thumb";
+        /** ImportRequest */
+        ImportRequest: {
+            /** @default plates */
+            root: components["schemas"]["PlateRoot"];
+            /**
+             * Path
+             * @default
+             */
+            path: string;
+            /** Show Code */
+            show_code: string;
+            /** Sequence Code */
+            sequence_code: string;
+            /** Colorspace */
+            colorspace?: string | null;
+            /** Shots */
+            shots: components["schemas"]["ImportShot"][];
+        };
+        /** ImportResult */
+        ImportResult: {
+            /** Created */
+            created: number[];
+            /** Skipped */
+            skipped: string[];
+        };
+        /** ImportShot */
+        ImportShot: {
+            /** Code */
+            code: string;
+            /** Plate Path */
+            plate_path: string;
+        };
+        /** IngestAgain */
+        IngestAgain: {
+            /** Colorspace */
+            colorspace?: string | null;
+        };
+        /** Job */
+        Job: {
+            /** Id */
+            id: number;
+            /** Shot Id */
+            shot_id: number;
+            /** Kind */
+            kind: string;
+            /** @default queued */
+            state: components["schemas"]["JobState"];
+            /**
+             * Progress
+             * @default 0
+             */
+            progress: number;
+            /** Error */
+            error?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * JobState
+         * @enum {string}
+         */
+        JobState: "queued" | "running" | "succeeded" | "failed";
+        /** LevelScope */
+        LevelScope: {
+            level: components["schemas"]["ScopeLevel"];
+            /** Owner Id */
+            owner_id: number;
+            /** Text */
+            text: string;
+        };
+        /** Listing */
+        Listing: {
+            root: components["schemas"]["PlateRoot"];
+            /** Path */
+            path: string;
+            /** Directories */
+            directories: string[];
+        };
+        /**
+         * PipelineStep
+         * @description Where a run starts. A run always continues to the last step.
+         * @enum {string}
+         */
+        PipelineStep: "classify" | "scope" | "keyframes" | "localize" | "depth" | "verify" | "flags";
+        /** PlateCandidate */
+        PlateCandidate: {
+            kind: components["schemas"]["PlateKind"];
+            /** Path */
+            path: string;
+            /** Format */
+            format: string;
+            /** First Frame */
+            first_frame?: number | null;
+            /** Last Frame */
+            last_frame?: number | null;
+            /** Frame Count */
+            frame_count?: number | null;
+            /**
+             * Missing Frames
+             * @default []
+             */
+            missing_frames: number[];
+        };
+        /**
+         * PlateKind
+         * @enum {string}
+         */
+        PlateKind: "sequence" | "video";
+        /**
+         * PlateRoot
+         * @enum {string}
+         */
+        PlateRoot: "plates" | "uploads";
+        /**
+         * PolygonPiece
+         * @description One connected piece of an outline: its outer ring and the holes cut out of it.
+         */
+        PolygonPiece: {
+            /** Outer */
+            outer: [
+                number,
+                number
+            ][];
+            /** Holes */
+            holes?: [
+                number,
+                number
+            ][][];
+        };
+        /**
+         * Review
+         * @description What the pipeline proposed for one shot.
+         */
+        Review: {
+            /** Keyframes */
+            keyframes: number[];
+            /** Annotations */
+            annotations: components["schemas"]["Annotation"][];
+            /** Tracks */
+            tracks: components["schemas"]["Track"][];
+            /** Flags */
+            flags: components["schemas"]["Flag"][];
+        };
+        /** RunRequest */
+        RunRequest: {
+            /** @default classify */
+            from_step: components["schemas"]["PipelineStep"];
+        };
+        /** ScanRequest */
+        ScanRequest: {
+            /** @default plates */
+            root: components["schemas"]["PlateRoot"];
+            /**
+             * Path
+             * @default
+             */
+            path: string;
+        };
+        /** ScanResult */
+        ScanResult: {
+            root: components["schemas"]["PlateRoot"];
+            /** Path */
+            path: string;
+            /** Shots */
+            shots: components["schemas"]["ShotScan"][];
+        };
+        /** ScopeItem */
+        ScopeItem: {
+            task_type: components["schemas"]["TaskType"];
+            /** Target Phrase */
+            target_phrase: string;
+            /** Description */
+            description: string;
+            /** Priority */
+            priority: number;
+            /** Id */
+            id: number;
+            /** Shot Id */
+            shot_id: number;
+            source_level: components["schemas"]["ScopeLevel"];
+        };
+        /**
+         * ScopeItemFields
+         * @description What a supervisor or the model states about one task.
+         */
+        ScopeItemFields: {
+            task_type: components["schemas"]["TaskType"];
+            /** Target Phrase */
+            target_phrase: string;
+            /** Description */
+            description: string;
+            /** Priority */
+            priority: number;
+        };
+        /**
+         * ScopeLevel
+         * @enum {string}
+         */
+        ScopeLevel: "show" | "sequence" | "shot";
+        /** ScopeText */
+        ScopeText: {
+            /** Text */
+            text: string;
+        };
+        /** SequenceNode */
+        SequenceNode: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Shots */
+            shots: components["schemas"]["ShotSummary"][];
+        };
+        /** SequenceRun */
+        SequenceRun: {
+            /** Jobs */
+            jobs: components["schemas"]["Job"][];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedShot"][];
+        };
+        /**
+         * Shot
+         * @description Frame range, size and colour space are unknown until the shot has been ingested.
+         */
+        Shot: {
+            /** Id */
+            id: number;
+            /** Sequence Id */
+            sequence_id: number;
+            /** Code */
+            code: string;
+            /** @default plates */
+            plate_root: components["schemas"]["PlateRoot"];
+            /** Plate Path */
+            plate_path: string;
+            plate_kind: components["schemas"]["PlateKind"];
+            /** First Frame */
+            first_frame?: number | null;
+            /** Last Frame */
+            last_frame?: number | null;
+            /** Width */
+            width?: number | null;
+            /** Height */
+            height?: number | null;
+            /** Fps */
+            fps?: number | null;
+            /** Missing Frames */
+            missing_frames?: number[];
+            /** Format Info */
+            format_info?: string | null;
+            /** Colorspace */
+            colorspace?: string | null;
+            /** @default unknown */
+            shot_type: components["schemas"]["ShotType"];
+            /** @default unknown */
+            camera_motion: components["schemas"]["CameraMotion"];
+            /** Keyframes */
+            keyframes?: number[];
+            /** Tracker Id */
+            tracker_id?: string | null;
+            /** @default new */
+            status: components["schemas"]["ShotStatus"];
+        };
+        /** ShotDetail */
+        ShotDetail: {
+            shot: components["schemas"]["Shot"];
+            job: components["schemas"]["Job"] | null;
+            pipeline_job?: components["schemas"]["Job"] | null;
+            /** Frames */
+            frames: number[];
+        };
+        /** ShotScan */
+        ShotScan: {
+            /** Code */
+            code: string;
+            /** Candidates */
+            candidates: components["schemas"]["PlateCandidate"][];
+            /** Skipped Reason */
+            skipped_reason?: string | null;
+        };
+        /** ShotScope */
+        ShotScope: {
+            /** Levels */
+            levels: components["schemas"]["LevelScope"][];
+            /** Fetched */
+            fetched: string;
+            /** Effective */
+            effective: string;
+            /** Items */
+            items: components["schemas"]["ScopeItem"][];
+            job: components["schemas"]["Job"] | null;
+            /** Note */
+            note: string | null;
+        };
+        /**
+         * ShotStatus
+         * @enum {string}
+         */
+        ShotStatus: "new" | "ingesting" | "ingested" | "processing" | "needs_review" | "approved" | "failed";
+        /** ShotSummary */
+        ShotSummary: {
+            shot: components["schemas"]["Shot"];
+            job: components["schemas"]["Job"] | null;
+            pipeline_job?: components["schemas"]["Job"] | null;
+        };
+        /**
+         * ShotType
+         * @enum {string}
+         */
+        ShotType: "chroma_green" | "chroma_blue" | "non_chroma" | "unknown";
+        /** ShowNode */
+        ShowNode: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Sequences */
+            sequences: components["schemas"]["SequenceNode"][];
+        };
+        /** SkippedShot */
+        SkippedShot: {
+            /** Code */
+            code: string;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * TaskType
+         * @enum {string}
+         */
+        TaskType: "roto" | "garbage_matte" | "core_matte" | "paint_marker" | "paint_wire_rig" | "paint_object" | "paint_shadow" | "clean_plate" | "paint_cleanup" | "other";
+        /** Track */
+        Track: {
+            /** Id */
+            id: number;
+            /** Shot Id */
+            shot_id: number;
+            /** Scope Item Id */
+            scope_item_id: number;
+            /** First Frame */
+            first_frame: number;
+            /** Last Frame */
+            last_frame: number;
+            /** Visible Ranges */
+            visible_ranges: [
+                number,
+                number
+            ][];
+        };
+        /** UploadState */
+        UploadState: {
+            /** Received */
+            received: number;
+            /** Complete */
+            complete: boolean;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
     };
     responses: never;
@@ -60,6 +933,638 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    browse_browse_get: {
+        parameters: {
+            query?: {
+                root?: components["schemas"]["PlateRoot"];
+                path?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Listing"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scan_scan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_status_uploads_status_get: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_chunk_uploads_chunk_put: {
+        parameters: {
+            query: {
+                path: string;
+                offset: number;
+                total: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_shots_imports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tree_tree_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowNode"][];
+                };
+            };
+        };
+    };
+    shot_detail_shots__shot_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ingest_again_shots__shot_id__ingest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IngestAgain"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frame_image_shots__shot_id__frames__frame___size__jpg_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+                frame: number;
+                size: components["schemas"]["ImageSize"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    departments_departments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentState"][];
+                };
+            };
+        };
+    };
+    select_departments_settings_departments_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepartmentSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentState"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_scope_shots__shot_id__scope_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotScope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_scope_scope__level___owner_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                level: components["schemas"]["ScopeLevel"];
+                owner_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopeText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeText"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_scope_shots__shot_id__scope_parse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_item_shots__shot_id__scope_items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopeItemFields"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_item_scope_items__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopeItemFields"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_item_scope_items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_shot_shots__shot_id__pipeline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_sequence_sequences__sequence_id__pipeline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sequence_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SequenceRun"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_shots__shot_id__review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

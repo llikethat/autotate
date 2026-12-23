@@ -8,9 +8,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from common.geometry import BBox
-
-Mask = NDArray[np.bool_]
-"""Boolean array of shape (height, width)."""
+from common.rle import Mask
 
 
 @dataclass(frozen=True)

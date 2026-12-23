@@ -6,14 +6,19 @@ x-python-env: &python-env
   HF_HUB_OFFLINE: "1"
   TRANSFORMERS_OFFLINE: "1"
   PLATES_ROOT: /plates
+  UPLOADS_ROOT: /uploads
   DATA_ROOT: /data
   MODELS_ROOT: /models
   MODEL_REPOS_ROOT: /models
   DATABASE_URL: postgresql+pg8000://autotate:${POSTGRES_PASSWORD:-autotate}@postgres:5432/autotate
   REDIS_URL: redis://redis:6379/0
   VLM_BACKEND: ${VLM_BACKEND:-mock}
+  SCOPE_SOURCE: ${SCOPE_SOURCE:-typed}
+  PROMPTS_ROOT: /app/prompts
   SEGMENTER_BACKEND: ${SEGMENTER_BACKEND:-mock}
   SEGMENTER_BASE_URL: http://segmenter:8001
+  OCIO_CONFIG: ${OCIO_CONFIG:-}
+  VIDEO_START_FRAME: ${VIDEO_START_FRAME:-1001}
   DEPTH_BACKEND: ${DEPTH_BACKEND:-none}
   MAX_KEYFRAMES: ${MAX_KEYFRAMES:-12}
   CHROMA_THRESHOLD: ${CHROMA_THRESHOLD:-0.25}
@@ -26,6 +31,8 @@ x-app: &app
 
 x-plates: &plates ${PLATES_HOST_DIR:-./.local/plates}:/plates:ro
 x-data: &data ${DATA_HOST_DIR:-./.local/data}:/data
+x-uploads: &uploads ${UPLOADS_HOST_DIR:-./.local/uploads}:/uploads
+x-uploads-ro: &uploads-ro ${UPLOADS_HOST_DIR:-./.local/uploads}:/uploads:ro
 
 services:
   postgres:
@@ -64,7 +71,7 @@ services:
     <<: *app
     image: autotate-api:0.1.0
     ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
-    volumes: [*plates, *data]
+    volumes: [*plates, *uploads, *data]
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
@@ -77,7 +84,7 @@ services:
     <<: *app
     build: { context: ., dockerfile: services/worker/Dockerfile }
     image: autotate-worker:0.1.0
-    volumes: [*plates, *data]
+    volumes: [*plates, *uploads-ro, *data]
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }

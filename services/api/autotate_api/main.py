@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI
 
+from autotate_api.routes import pipeline, scope, shots, storage
 from common.logging import configure_logging
 from common.schemas import Health
 
@@ -17,6 +18,10 @@ def create_app() -> FastAPI:
         """Return liveness of the API process."""
         return Health(status="ok", service="api")
 
+    app.include_router(storage.router)
+    app.include_router(shots.router)
+    app.include_router(scope.router)
+    app.include_router(pipeline.router)
     return app
 
 

@@ -14,10 +14,16 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     plates_root: Path = Path("/plates")
+    uploads_root: Path = Path("/uploads")
     data_root: Path = Path("/data")
     models_root: Path = Path("/models")
     model_repos_root: Path = Path("/models")
     ocio_config: str = ""
+
+    prompts_root: Path = Path("prompts")
+    scope_source: Literal["typed", "mock"] = "typed"
+
+    video_start_frame: int = Field(default=1001, ge=0)
 
     database_url: str = "postgresql+pg8000://autotate:autotate@postgres:5432/autotate"
     redis_url: str = "redis://redis:6379/0"
@@ -39,6 +45,8 @@ class Settings(BaseSettings):
 
     max_keyframes: int = Field(default=12, ge=3)
     chroma_threshold: float = Field(default=0.25, ge=0.0, le=1.0)
+    camera_static_threshold: float = Field(default=0.02, ge=0.0, le=1.0)
+    keyframe_view_shift: float = Field(default=0.15, gt=0.0, le=1.0)
 
 
 @lru_cache

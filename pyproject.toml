@@ -15,8 +15,18 @@ api = [
     "sqlalchemy==2.1.10",
     "alembic==1.20.1",
     "pg8000==1.31.8",
+    "celery[redis]==5.7.0",
 ]
-worker = [{ include-group = "common" }, "celery[redis]==5.7.0"]
+worker = [
+    { include-group = "common" },
+    "celery[redis]==5.7.0",
+    "sqlalchemy==2.1.10",
+    "pg8000==1.31.8",
+    "numpy==2.4.6",
+    "pillow==13.0.0",
+    "openimageio==3.2.3.0",
+    "opencolorio==2.6.0",
+]
 segmenter = [
     { include-group = "common" },
     "fastapi==0.168.4",
@@ -70,7 +80,7 @@ explicit_package_bases = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["celery.*"]
+module = ["celery.*", "OpenImageIO", "PyOpenColorIO"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

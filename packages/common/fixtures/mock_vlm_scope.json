@@ -1,0 +1,21 @@
+{
+  "comment": "Keyword rules for the mock VLM. A stand-in for tests and demos, not language understanding.",
+  "paint_verbs": ["paint", "remove", "removal", "erase", "clean up", "cleanup", "get rid of"],
+  "negations": ["no ", "do not ", "don't "],
+  "rules": [
+    { "task_type": "clean_plate", "fixed_phrase": true, "keywords": ["clean plate"], "phrase": "clean plate area" },
+    { "task_type": "garbage_matte", "keywords": ["garbage matte"], "phrase": "subject" },
+    { "task_type": "core_matte", "keywords": ["core matte"], "phrase": "subject" },
+    { "task_type": "paint_shadow", "fixed_phrase": true, "keywords": ["shadow", "shadows"], "needs_paint_verb": true, "phrase": "shadow" },
+    { "task_type": "paint_marker", "fixed_phrase": true, "keywords": ["marker", "markers"], "needs_paint_verb": true, "phrase": "tracking marker" },
+    { "task_type": "paint_wire_rig", "fixed_phrase": true, "keywords": ["wire", "wires", "rig", "rigs", "harness"], "needs_paint_verb": true, "phrase": "wire rig" },
+    { "task_type": "roto", "keywords": ["roto", "rotoscope", "rotoscoping", "isolate"], "phrase": "person" },
+    { "task_type": "paint_object", "fallback": true, "keywords": ["paint", "remove", "removal", "erase", "get rid of"], "phrase": "unwanted object" },
+    { "task_type": "paint_cleanup", "fallback": true, "keywords": ["clean up", "cleanup"], "phrase": "blemish" }
+  ],
+  "objects": [
+    "boom microphone", "boom mic", "tracking marker", "man in red jacket", "crew member",
+    "red box", "actor", "actress", "person", "man", "woman", "car", "logo", "wire", "rig",
+    "shadow", "marker", "box"
+  ]
+}

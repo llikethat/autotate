@@ -1,21 +1,92 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
-import { fetchHealth } from './api/client';
-import { StatusLine } from './StatusLine';
+import { api, type ShowNode } from './api/client';
+import { AddShots } from './AddShots';
+import { Settings } from './Settings';
+import { ShotTree } from './ShotTree';
+import { Viewer } from './Viewer';
+
+const COLORSPACES = ['ACEScg', 'ACES2065-1', 'ACEScct', 'sRGB', 'ARRI LogC3 (EI800)', 'ARRI LogC4'];
 
 export function App() {
-  const [status, setStatus] = useState('checking');
+  const [shows, setShows] = useState<ShowNode[]>([]);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [settings, setSettings] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const refresh = useCallback(() => {
+    api
+      .tree()
+      .then((next) => {
+        setShows(next);
+        setError('');
+      })
+      .catch((problem: Error) => setError(`Server not reachable: ${problem.message}`));
+  }, []);
 
   useEffect(() => {
-    fetchHealth()
-      .then((health) => setStatus(health.status))
-      .catch(() => setStatus('unreachable'));
-  }, []);
+    refresh();
+    const timer = setInterval(refresh, 2000);
+    return () => clearInterval(timer);
+  }, [refresh]);
 
   return (
     <main>
-      <h1>Autotate</h1>
-      <StatusLine service="API" status={status} />
+      <aside>
+        <h1>Autotate</h1>
+        <div className="row">
+          <button
+            type="button"
+            onClick={() => {
+              setSelected(null);
+              setSettings(false);
+            }}
+          >
+            Add shots
+          </button>
+          <button type="button" onClick={() => setSettings(true)}>
+            Settings
+          </button>
+        </div>
+        {error && <p className="error">{error}</p>}
+        {notice && <p role="status">{notice}</p>}
+        <ShotTree
+          shows={shows}
+          selected={settings ? null : selected}
+          onSelect={(id) => {
+            setSelected(id);
+            setSettings(false);
+          }}
+          onRunSequence={(id) => {
+            api
+              .runSequence(id)
+              .then((run) => {
+                const skipped = run.skipped.map((s) => `${s.code}: ${s.reason}`).join('; ');
+                setNotice(
+                  `Started ${run.jobs.length} shot${run.jobs.length === 1 ? '' : 's'}.` +
+                    (skipped ? ` Skipped ${skipped}.` : ''),
+                );
+                refresh();
+              })
+              .catch((problem: Error) => setNotice(problem.message));
+          }}
+        />
+      </aside>
+      <div className="content">
+        {settings ? (
+          <Settings />
+        ) : selected === null ? (
+          <AddShots onImported={refresh} />
+        ) : (
+          <Viewer key={selected} shotId={selected} />
+        )}
+      </div>
+      <datalist id="colorspaces">
+        {COLORSPACES.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
     </main>
   );
 }

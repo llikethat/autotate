@@ -71,8 +71,22 @@ class ScopeDoc(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     level: Mapped[s.ScopeLevel] = mapped_column(_enum(s.ScopeLevel))
     owner_id: Mapped[int] = mapped_column(index=True)
+    department: Mapped[str | None] = mapped_column(String(64))
+    source: Mapped[s.ScopeSourceName] = mapped_column(
+        _enum(s.ScopeSourceName), default=s.ScopeSourceName.TYPED, server_default="typed"
+    )
+    external_ref: Mapped[str | None] = mapped_column(String(256))
     raw_text: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AppSetting(Base):
+    """What the settings menu edits."""
+
+    __tablename__ = "app_setting"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[Any] = mapped_column(JSON)
 
 
 class Shot(Base):
@@ -85,13 +99,23 @@ class Shot(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     sequence_id: Mapped[int] = mapped_column(_fk("sequence.id"), index=True)
     code: Mapped[str] = mapped_column(String(128))
+    plate_root: Mapped[s.PlateRoot] = mapped_column(_enum(s.PlateRoot), default=s.PlateRoot.PLATES)
     plate_path: Mapped[str] = mapped_column(Text)
-    first_frame: Mapped[int]
-    last_frame: Mapped[int]
-    width: Mapped[int]
-    height: Mapped[int]
-    colorspace: Mapped[str] = mapped_column(String(128))
+    plate_kind: Mapped[s.PlateKind] = mapped_column(_enum(s.PlateKind))
+    first_frame: Mapped[int | None]
+    last_frame: Mapped[int | None]
+    width: Mapped[int | None]
+    height: Mapped[int | None]
+    fps: Mapped[float | None]
+    missing_frames: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    format_info: Mapped[str | None] = mapped_column(String(256))
+    colorspace: Mapped[str | None] = mapped_column(String(128))
     shot_type: Mapped[s.ShotType] = mapped_column(_enum(s.ShotType), default=s.ShotType.UNKNOWN)
+    camera_motion: Mapped[s.CameraMotion] = mapped_column(
+        _enum(s.CameraMotion), default=s.CameraMotion.UNKNOWN, server_default="unknown"
+    )
+    keyframes: Mapped[list[Any]] = mapped_column(JSON, default=list, server_default="[]")
+    tracker_id: Mapped[str | None] = mapped_column(String(128))
     status: Mapped[s.ShotStatus] = mapped_column(_enum(s.ShotStatus), default=s.ShotStatus.NEW)
 
 

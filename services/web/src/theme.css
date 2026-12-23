@@ -14,3 +14,225 @@ body {
 main {
   padding: 24px;
 }
+
+main {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+aside {
+  width: 300px;
+  flex: none;
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  background: #232329;
+  border: 1px solid #3f3f46;
+  border-radius: 4px;
+  padding: 4px 10px;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin: 12px 0;
+}
+
+ul.tree,
+ul.tree ul,
+ul.folders {
+  list-style: none;
+  padding-left: 12px;
+}
+
+button.shot {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  margin: 2px 0;
+}
+
+button.shot img {
+  width: 56px;
+}
+
+button.selected {
+  border-color: #60a5fa;
+}
+
+.badge {
+  margin-left: auto;
+  font-size: 12px;
+  color: #a1a1aa;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 4px 16px 4px 0;
+}
+
+img.plate {
+  display: block;
+  max-width: 100%;
+  max-height: 65vh;
+  background: #000;
+}
+
+input.scrubber {
+  flex: 1;
+  padding: 0;
+}
+
+.frame-number {
+  font-variant-numeric: tabular-nums;
+  min-width: 4em;
+}
+
+.details div {
+  display: flex;
+  gap: 12px;
+}
+
+.details dt {
+  width: 120px;
+  color: #a1a1aa;
+}
+
+.details dd {
+  margin: 0;
+}
+
+.hint {
+  color: #a1a1aa;
+  font-size: 13px;
+}
+
+.error {
+  color: #f87171;
+}
+
+.warning {
+  color: #fbbf24;
+}
+
+textarea {
+  font: inherit;
+  color: inherit;
+  background: #232329;
+  border: 1px solid #3f3f46;
+  border-radius: 4px;
+  padding: 6px 10px;
+  resize: vertical;
+}
+
+.levels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.level {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.level textarea {
+  align-self: stretch;
+}
+
+table.tasks {
+  width: 100%;
+}
+
+table.tasks td.wide {
+  width: 45%;
+}
+
+table.tasks td.wide input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+table.tasks input[type='number'] {
+  width: 4em;
+}
+
+table.tasks button {
+  margin-right: 6px;
+}
+
+pre {
+  white-space: pre-wrap;
+  font: inherit;
+}
+
+table.tasks td:last-child {
+  white-space: nowrap;
+}
+
+.stage {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
+canvas.overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+button.small {
+  padding: 1px 8px;
+  font-size: 13px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+
+ul.flags {
+  list-style: none;
+  padding: 0;
+}

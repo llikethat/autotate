@@ -129,6 +129,7 @@ source = { virtual = "." }
 [package.dev-dependencies]
 api = [
     { name = "alembic" },
+    { name = "celery", extra = ["redis"] },
     { name = "fastapi" },
     { name = "pg8000" },
     { name = "pydantic" },
@@ -147,6 +148,8 @@ dev = [
     { name = "httpx" },
     { name = "mypy" },
     { name = "numpy" },
+    { name = "opencolorio" },
+    { name = "openimageio" },
     { name = "pg8000" },
     { name = "pillow" },
     { name = "pydantic" },
@@ -166,8 +169,14 @@ segmenter = [
 ]
 worker = [
     { name = "celery", extra = ["redis"] },
+    { name = "numpy" },
+    { name = "opencolorio" },
+    { name = "openimageio" },
+    { name = "pg8000" },
+    { name = "pillow" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
+    { name = "sqlalchemy" },
 ]
 
 [package.metadata]
@@ -175,6 +184,7 @@ worker = [
 [package.metadata.requires-dev]
 api = [
     { name = "alembic", specifier = "==1.20.1" },
+    { name = "celery", extras = ["redis"], specifier = "==5.7.0" },
     { name = "fastapi", specifier = "==0.168.4" },
     { name = "pg8000", specifier = "==1.31.8" },
     { name = "pydantic", specifier = "==2.14.4" },
@@ -193,6 +203,8 @@ dev = [
     { name = "httpx", specifier = "==0.29.0" },
     { name = "mypy", specifier = "==2.5.0" },
     { name = "numpy", specifier = "==2.4.6" },
+    { name = "opencolorio", specifier = "==2.6.0" },
+    { name = "openimageio", specifier = "==3.2.3.0" },
     { name = "pg8000", specifier = "==1.31.8" },
     { name = "pillow", specifier = "==13.0.0" },
     { name = "pydantic", specifier = "==2.14.4" },
@@ -212,8 +224,14 @@ segmenter = [
 ]
 worker = [
     { name = "celery", extras = ["redis"], specifier = "==5.7.0" },
+    { name = "numpy", specifier = "==2.4.6" },
+    { name = "opencolorio", specifier = "==2.6.0" },
+    { name = "openimageio", specifier = "==3.2.3.0" },
+    { name = "pg8000", specifier = "==1.31.8" },
+    { name = "pillow", specifier = "==13.0.0" },
     { name = "pydantic", specifier = "==2.14.4" },
     { name = "pydantic-settings", specifier = "==2.16.4" },
+    { name = "sqlalchemy", specifier = "==2.1.10" },
 ]
 
 [[package]]
@@ -524,6 +542,36 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/1a/9c/c531f2293b91265d8b48e9b329f54fdd7ffae73cb4134ea10cca4237e9cc/numpy-2.4.6-pp311-pypy311_pp73-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:5dbbdb29840ca3d91ee0fece42fc29278886d908280bfec0a5846c6f901a3eb0", size = 15798374, upload-time = "2026-05-18T23:37:02.674Z" },
     { url = "https://files.pythonhosted.org/packages/1a/b0/413077f6b1153ed3cba361401c6783bbad6114804a000cc22eb71c13e190/numpy-2.4.6-pp311-pypy311_pp73-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:8ad03c0965fb3c692200e74d458ca28c1dbb4ce96f9a479a8aa041ad5fabca02", size = 16747286, upload-time = "2026-05-18T23:37:06.327Z" },
     { url = "https://files.pythonhosted.org/packages/15/ce/e5ec180bc41812edcd8daeb8639d205622c0e8c02259d8ab25a0201b3c2a/numpy-2.4.6-pp311-pypy311_pp73-win_amd64.whl", hash = "sha256:2803abfebfc990042cd494d8ce2d5f82e9d847af6d35ec486923aa19dbad5e73", size = 12504263, upload-time = "2026-05-18T23:37:09.715Z" },
+]
+
+[[package]]
+name = "opencolorio"
+version = "2.6.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/91/74/daaec42e86464f114bb908753f73e7b4c5b553829c31c8801708865b3c67/opencolorio-2.6.0.tar.gz", hash = "sha256:b124f4573e425e17764e64d1fdac51a956e066b905c8a7f8712410b3103d2ef0", size = 14028561, upload-time = "2026-10-01T02:29:33.154Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/61/c1/86b9b6519d1ea7ba87a14fa26e28b58d6d4053c4d7ac0aa89fd8e5cea082/opencolorio-2.6.0-cp311-cp311-macosx_10_15_x86_64.whl", hash = "sha256:079968611500a2e2d16a3b6ab9b413edef800431f73bac8a459d79a542b4eec6", size = 6405394, upload-time = "2026-10-01T02:28:50.646Z" },
+    { url = "https://files.pythonhosted.org/packages/b4/b9/171a4b03f0e3f7e918d2c6b7b6d50ea166a90b41f4d6bff770976114f6a0/opencolorio-2.6.0-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:4fa27f16f6fb5e2538967391f351e7cdbf8bbf7d4658c34f99a5b1cd42a1beab", size = 5775326, upload-time = "2026-10-01T02:28:52.301Z" },
+    { url = "https://files.pythonhosted.org/packages/32/ee/dd6723bd11e663b4905c6bf7207d38d3ccc11330eb9b4cb40879ce7e329d/opencolorio-2.6.0-cp311-cp311-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:8ec2ab5bf386a5f62f0cfb0ab69a69b75e05a09e8ad455b9639510f68a1ed877", size = 6509644, upload-time = "2026-10-01T02:28:54.401Z" },
+    { url = "https://files.pythonhosted.org/packages/c0/d7/9b499b0afdd4b13047535175d9ee6f833693c58ee53c49c6f3b8f0cad80c/opencolorio-2.6.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:9e280c60a80f8383aed8ba0b7b3d1349a47810ced71642c768e9f9d0d53cfa78", size = 7088345, upload-time = "2026-10-01T02:28:56.643Z" },
+    { url = "https://files.pythonhosted.org/packages/39/4b/42b7cce441b4cfadd17f1966eceb3840c6c1fc181903db66e9c3880b71d1/opencolorio-2.6.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:3df85517096baac44a8d67b6c9514c8b26ad8232ca0d2a3216e405f146da7cf9", size = 7100025, upload-time = "2026-10-01T02:28:58.605Z" },
+    { url = "https://files.pythonhosted.org/packages/e3/54/fbaa5aab48aca6426de83d6d02de77eb5edfe24e3cd9ae4627fb59f98bca/opencolorio-2.6.0-cp311-cp311-win_amd64.whl", hash = "sha256:2d9662abd4551e714fa7480443b36ee300ef6e1169d65b92188b36983802ea21", size = 3931468, upload-time = "2026-10-01T02:29:00.166Z" },
+]
+
+[[package]]
+name = "openimageio"
+version = "3.2.3.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a1/41/726dc269cdcb39ad30f1828ffaf5b1cfb4eb10f422922811f0575c10056b/openimageio-3.2.3.0.tar.gz", hash = "sha256:380dc0e7f35bd4db3b16e80688f9b7eaf9177de56be94866e2abcc249b582331", size = 7127319, upload-time = "2026-11-30T16:13:47.261Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/79/09/328d50596ba19fc745be2b7cab0f250a23a8225051a327d6432c50622ebb/openimageio-3.2.3.0-cp311-cp311-macosx_10_15_x86_64.whl", hash = "sha256:2403e3acdbcdb72212526e2659b8f72e39b8d20952b3486a87fab21c2bd8ecb0", size = 8671269, upload-time = "2026-11-30T16:12:48.904Z" },
+    { url = "https://files.pythonhosted.org/packages/18/f9/999ec269c58e899bb6aa8f425c67c037b53f995c0f1fb3d5d8f53b4cb6f6/openimageio-3.2.3.0-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:ba65622c7c060dbd1c6d043702bbe09dc352c3d60f59b3a959d9696f0b6a12a4", size = 7903221, upload-time = "2026-11-30T16:12:50.61Z" },
+    { url = "https://files.pythonhosted.org/packages/e8/1d/4289871245f01cdb98267b0425be3a8bbb6e8cd33559f10bc6f2f94b2a75/openimageio-3.2.3.0-cp311-cp311-manylinux_2_28_aarch64.whl", hash = "sha256:235563a1f61d5b2a2275e0d97ec1a358e775828eb28970eef92b30d445ff2fc9", size = 8245097, upload-time = "2026-11-30T16:12:52.101Z" },
+    { url = "https://files.pythonhosted.org/packages/59/ba/7719a092dadc05064c531c4ef7b09b88519ac2231e4077891cc7a9b73ba6/openimageio-3.2.3.0-cp311-cp311-manylinux_2_28_x86_64.whl", hash = "sha256:beed98fbdea69aecd0d3e0235f60c5027ff8ad1a39cde6a38eb91cebd1a20467", size = 8426695, upload-time = "2026-11-30T16:12:53.958Z" },
+    { url = "https://files.pythonhosted.org/packages/5f/8a/a7eb662e587915ac7244fc131fd80a306d99bad25ee1b6b2fba72a0b35ed/openimageio-3.2.3.0-cp311-cp311-win_amd64.whl", hash = "sha256:386e80600c53ce579674bbbd3a36601eabf49313eb825b11d31b65b045709342", size = 9887994, upload-time = "2026-11-30T16:12:56.287Z" },
 ]
 
 [[package]]
