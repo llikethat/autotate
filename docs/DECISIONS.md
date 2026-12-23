@@ -19,6 +19,9 @@
 - ShotGrid is reached through the studio's in-house API, and the scope is a shot-level field called
   `VFX Scope` or `VFX Description` (2026-12-23). This replaces the task-description assumption.
 
+- No login and no in-house API connection in this build; both are added later in the studio
+  environment. Test with uploaded plates or videos and typed scope (2026-12-23).
+
 ## Open items (CLAUDE.md section 15). All values below are ASSUMPTIONS until the owner answers
 | Item | Assumption |
 |---|---|
@@ -32,7 +35,6 @@
 | Container registry | Not supplied |
 | `MODEL_REPOS_ROOT` | Not supplied; needed before Phase 6 |
 | First VLM | To be chosen after inspecting the repository |
-| In-house API contract | Unknown; mock source and typed scope |
 | Folder layout inside a shot | Plates anywhere below the shot folder |
 | Moving-camera keyframes | CLAUDE.md section 6, step 4 |
 

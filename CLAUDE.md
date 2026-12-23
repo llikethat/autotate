@@ -7,7 +7,7 @@ This file is the project brief and the working rules. Read it fully at the start
 A web application for VFX studios, running on an internal network. A user points it at a directory, normally a **sequence**, whose subdirectories are **shots**. It:
 
 1. reads every shot's plate (EXR or JPEG sequence, or MOV),
-2. gets each shot's **scope of work** from the shot's VFX scope field in ShotGrid, through the studio's in-house API, or from typed text,
+2. gets each shot's **scope of work** from text typed into the app; reading it from ShotGrid through the studio's in-house API is added later, in the studio environment,
 3. picks key frames according to how the camera and objects move, and
 4. produces **annotated frames** that tell the Roto and Paint team what to do on that shot, according to the roto and paint scope.
 
@@ -37,7 +37,7 @@ The system must find and mark the regions on its own from the written scope. It 
 ## 2. Hard constraints
 
 1. **No internet access at runtime.** No CDN scripts, no web fonts, no telemetry, no model downloads at startup. Every asset is bundled in the image or mounted from a volume. Set `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1` in every Python container.
-   - The only outbound connection allowed is to the studio's in-house API on the internal network (section 6a).
+   - In this build the app makes no outbound connection at all. The only one planned is to the studio's in-house API on the internal network (section 6a).
 2. **All heavy computation runs server-side on GPU.** The browser only displays proxies and edits annotations. Never run model inference in the browser.
 3. **Must run in two deployment modes from the same container images:**
    - a single GPU server using Docker Compose
@@ -161,10 +161,11 @@ Each step is one Celery task. Each task is idempotent and can be re-run alone. E
 
 One Python interface, `ScopeSource`, in `packages/common`: find a shot in the source and return its scope text. Implementations: `typed`, `mock` (fixture JSON) and `studio_api`. Other sources can be added behind the same interface.
 
-- `studio_api` calls the studio's in-house API, which serves ShotGrid data. **Its contract is not yet known** (addresses, authentication, response format). Do not guess it: build `studio_api` only from documentation or sample responses supplied by the owner.
+- **This build (owner's decision, 2026-12-23):** users upload plates or videos, or pick them from a folder the server can reach, and type the scope of work into a field. `studio_api` is **not built here**. The owner adds it later in the studio environment, where the in-house API is available. Do not guess its contract.
+- `studio_api` will call that API, which serves ShotGrid data.
 - The scope is a **shot-level field**, called `VFX Scope` or `VFX Description`. The field name is configurable in `SCOPE_FIELD`, a list tried in order (ASSUMPTION: the name varies between shows).
 - The connection is **read-only** (ASSUMPTION): nothing is written back.
-- A shot folder is matched to a ShotGrid shot by shot code (ASSUMPTION). Unmatched shots are shown so the user can match them by hand or type the scope.
+- A shot folder is matched to a ShotGrid shot by shot code (ASSUMPTION, for the later connector).
 - Typed scope always works and can override or add to fetched text. Show and sequence level scope is typed.
 - An API error fails that shot's job with a readable message. It never falls back silently to empty or old scope.
 
@@ -204,9 +205,9 @@ The whole pipeline, the UI, and all tests must pass in mock mode with `make test
 
 Pages:
 
-0. **Settings** — enable departments (multiple choice; only roto and paint produces annotations, and the others are marked as such); choose the scope source; in-house API address, scope field name and a "Test connection" button. Any API key is supplied by the server's secret configuration, not typed into the browser (ASSUMPTION).
+0. **Settings** — enable departments (multiple choice; only roto and paint produces annotations, and the others are marked as such). Settings for the in-house API (address, scope field name, "Test connection"; any key stays in the server's secret configuration) come with the later connector.
 1. **Shows / Sequences / Shots** — tree browser with status badges. Add shots by browsing to a sequence directory on the studio share or among the uploads, and confirming the scan result. A folder on the artist's own computer can be uploaded in chunks; choosing it again resumes an interrupted upload. Run the pipeline on one shot or the whole sequence.
-2. **Scope editor** — text area per level (show, sequence, shot), showing the text fetched from the in-house API. Shows the effective merged scope for a shot and the parsed ScopeItems. ScopeItems can be edited, added, deleted, and the pipeline re-run from step 5.
+2. **Scope editor** — text area per level (show, sequence, shot), plus any text fetched from a scope source. Shows the effective merged scope for a shot and the parsed ScopeItems. ScopeItems can be edited, added, deleted, and the pipeline re-run from step 5.
 3. **Shot review** (the main page):
    - Frame viewer with timeline scrubber showing real frame numbers. Keyboard: left/right = one frame, shift = ten frames, space = play.
    - Overlay drawn on an HTML canvas over the proxy: polygon outline + label per annotation, coloured by `task_type`. Fixed colour per task type, defined once in a theme file.
@@ -231,9 +232,9 @@ Only `approved` annotations appear in exports.
 
 All configuration comes from environment variables, loaded by one Pydantic `Settings` class in `packages/common/config.py`. Provide `.env.example` with every variable and a comment.
 
-Required variables: `PLATES_ROOT`, `DATA_ROOT`, `MODELS_ROOT`, `OCIO_CONFIG`, `DATABASE_URL`, `REDIS_URL`, `VLM_BACKEND`, `VLM_BASE_URL`, `VLM_MODEL`, `SEGMENTER_BACKEND`, `SEGMENTER_BASE_URL`, `GDINO_MODEL_PATH`, `GDINO_BOX_THRESHOLD`, `GDINO_TEXT_THRESHOLD`, `SAM2_CHECKPOINT_PATH`, `SAM2_CONFIG`, `DEPTH_BACKEND` (`none` | `moge` | `mock`), `MOGE_MODEL_PATH`, `MODEL_REPOS_ROOT`, `MAX_KEYFRAMES`, `CHROMA_THRESHOLD`, `CAMERA_STATIC_THRESHOLD`, `KEYFRAME_VIEW_SHIFT`, `UPLOADS_ROOT`, `VIDEO_START_FRAME`, `SCOPE_SOURCE` (`typed` | `mock` | `studio_api`), `SCOPE_API_URL`, `SCOPE_API_KEY`, `SCOPE_FIELD`.
+Required variables: `PLATES_ROOT`, `DATA_ROOT`, `MODELS_ROOT`, `OCIO_CONFIG`, `DATABASE_URL`, `REDIS_URL`, `VLM_BACKEND`, `VLM_BASE_URL`, `VLM_MODEL`, `SEGMENTER_BACKEND`, `SEGMENTER_BASE_URL`, `GDINO_MODEL_PATH`, `GDINO_BOX_THRESHOLD`, `GDINO_TEXT_THRESHOLD`, `SAM2_CHECKPOINT_PATH`, `SAM2_CONFIG`, `DEPTH_BACKEND` (`none` | `moge` | `mock`), `MOGE_MODEL_PATH`, `MODEL_REPOS_ROOT`, `MAX_KEYFRAMES`, `CHROMA_THRESHOLD`, `CAMERA_STATIC_THRESHOLD`, `KEYFRAME_VIEW_SHIFT`, `PROMPTS_ROOT`, `UPLOADS_ROOT`, `VIDEO_START_FRAME`, `SCOPE_SOURCE` (`typed` | `mock`; `studio_api` later). `SCOPE_API_URL`, `SCOPE_API_KEY` and `SCOPE_FIELD` come with the later connector.
 
-Values edited in the settings menu are stored in the database and override the environment defaults. `SCOPE_API_KEY` is read only from the environment or a Kubernetes Secret and is never logged or returned by the API.
+Values edited in the settings menu are stored in the database and override the environment defaults. API keys are read only from the environment or a Kubernetes Secret and are never logged or returned by the API.
 
 ### Model defaults (confirm before mirroring weights)
 
@@ -276,7 +277,7 @@ The VLM weights (Qwen-VL and Gemma) are in the same local repository. vLLM serve
 - Image registry is a single value (`global.imageRegistry`) so the chart works with a private intranet registry.
 - Volumes: `PLATES_ROOT` (ReadOnlyMany), `MODELS_ROOT` (ReadOnlyMany), `DATA_ROOT` (ReadWriteMany), `UPLOADS_ROOT` (ReadWriteMany). All given as existing PVC names in values.
 - `vlm` and `segmenter` have a `startupProbe` with a long timeout (model loading takes minutes) and a `readinessProbe` on `/readyz` or the vLLM health endpoint.
-- Include a `NetworkPolicy` that denies all egress outside the namespace except DNS. Also allow the in-house API's address, only from the `api` and `worker` pods.
+- Include a `NetworkPolicy` that denies all egress outside the namespace except DNS. When the in-house API connector is added, also allow that address, only from the `api` and `worker` pods.
 - `worker` replica count is a value; GPU service replica counts are values. No autoscaling in the first version.
 - `helm lint` and `helm template` must pass in CI.
 
@@ -293,15 +294,14 @@ Work on **one phase at a time, in order**. Do not start the next phase until the
 | 0. Scaffold | Repo layout, Makefile, Compose with mock profile, config, database models and first migration, health endpoints, CI lint + test | `make up-mock` starts everything; `make test` passes; `GET /healthz` returns 200 on api and segmenter |
 | 1. Scan, ingest + viewer | Folder browsing and upload in the web UI, sequence directory scan, ingest task, proxy generation with OCIO, shot browser, frame viewer with scrubber | Scanning a fixture sequence creates one shot per subfolder; PNG and EXR shots ingest; viewer scrubs with correct frame numbers |
 | 2. Departments + scope | Settings menu, department definitions, `ScopeSource` with typed and mock implementations, scope editor, inheritance merge, scope parsing against mock VLM, ScopeItem CRUD | Mock shot scope mentioning several departments produces only roto and paint ScopeItems; merge precedence covered by unit tests |
-| 2b. In-house API connector | Real `studio_api` scope source and connection test. Starts only when the owner has supplied the API's documentation or sample responses; otherwise skip to 3 with the owner's confirmation | The scope field of a test shot is read through the in-house API; no write requests are made |
 | 3. Pipeline (mock) | Steps 2 and 4 to 8 with mock backends, camera-motion keyframes, sequence batch run, job progress in UI | One click runs the full pipeline on the fixture sequence and produces proposed annotations, tracks, and flags; keyframe tests cover a static and a moving camera |
 | 4. Review UI | Overlay, timeline tracks, approve/reject/edit, polygon editing, flags panel | A user can correct a polygon, change an instruction, approve a shot; all edits persist after reload |
 | 5. Export | PDF brief, JSON, annotated PNG zip | Exports contain only approved annotations; PDF renders with no network access |
 | 6. Real models | vLLM integration; real Grounding DINO + SAM 2.1 backend; threshold and prompt tuning; test how well soft shadows can be isolated (expected to be hard, not yet tested); `make test-gpu`; then MoGe-3 depth as the last item | Pipeline runs end to end on a GPU with real weights, first with depth off and then with depth on; structured output validation failure rate is logged |
 | 7. Kubernetes + air-gap | Helm chart, NetworkPolicy, air-gap scripts and README | `helm lint` passes; install procedure documented step by step |
-| Later (do not build yet) | Nuke / Silhouette shape export, writing back to ShotGrid, ftrack / Kitsu support, LDAP or SSO login, bid-hours estimation | — |
+| Later (not in this build) | In-house API connector and login (both added by the owner in the studio environment), Nuke / Silhouette shape export, writing back to ShotGrid, ftrack / Kitsu support, bid-hours estimation | — |
 
-Authentication in the first version: simple local users with two roles, `supervisor` (can approve and export) and `viewer`. Keep the auth layer behind one dependency so LDAP can replace it later.
+**No login in this build** (owner's decision, 2026-12-23): it is added later in the studio environment. Anyone who can reach the web page can use it, so run it only on a trusted network. When login is added, keep it behind one dependency, with two roles, `supervisor` (can approve and export) and `viewer`.
 
 ## 13. Working rules for Claude Code
 
@@ -353,7 +353,6 @@ Ask the user for these at the start of Phase 0 and record the answers in `docs/D
 | Private container registry address | To be supplied |
 | Root path of the local model repository (`MODEL_REPOS_ROOT`) holding Grounding DINO, SAM 2.1 Hiera Large, and MoGe-3 ViT-L | To be supplied; needed before Phase 6. Claude Code discovers checkpoint variants and versions by inspecting it |
 | Which VLM in the local repository to use first (exact Qwen-VL or Gemma variant and size) | Discover what is there by inspecting `MODEL_REPOS_ROOT`, list the options to the user, and ask |
-| The in-house API: address, authentication, how to look up a shot, response format | Unknown; mock source and typed scope only |
 | Folder layout inside a shot folder | Plate files anywhere below the shot folder |
 | Keyframe rule for a moving camera | The rule in section 6, step 4 |
 
