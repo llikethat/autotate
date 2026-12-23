@@ -16,6 +16,25 @@ export function plateFiles(files: File[]): PickedFile[] {
     .filter(({ path }) => PLATE_FILE.test(path) && !path.split('/').some((p) => p.startsWith('.')));
 }
 
+const VIDEO_FILE = /\.(mov|mp4)$/i;
+
+/** Turn a file or folder name into a valid show, sequence or shot code. */
+export function codeFrom(name: string | undefined): string {
+  return (name ?? '').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._-]+/, '');
+}
+
+/**
+ * Lay out loose files as `folder/shot/file`, which is what the scanner expects. Each video is
+ * one shot; image files sharing a name apart from the frame number are one shot.
+ */
+export function shotFiles(files: File[], folder: string): PickedFile[] {
+  return plateFiles(files).map(({ file }) => {
+    const stem = file.name.replace(/\.[^.]+$/, '');
+    const name = VIDEO_FILE.test(file.name) ? stem : stem.replace(/[._-]?\d+$/, '');
+    return { path: `${folder}/${codeFrom(name) || folder}/${file.name}`, file };
+  });
+}
+
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**

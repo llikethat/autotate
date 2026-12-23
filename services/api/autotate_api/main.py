@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI
 
-from autotate_api.routes import shots, storage
+from autotate_api.routes import scope, shots, storage
 from common.logging import configure_logging
 from common.schemas import Health
 
@@ -20,6 +20,7 @@ def create_app() -> FastAPI:
 
     app.include_router(storage.router)
     app.include_router(shots.router)
+    app.include_router(scope.router)
     return app
 
 

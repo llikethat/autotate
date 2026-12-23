@@ -1,6 +1,5 @@
 """Importing shots, browsing them and serving their proxy frames."""
 
-from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 
 from fastapi import APIRouter, HTTPException
@@ -11,13 +10,11 @@ from sqlalchemy.orm import Session
 
 from autotate_api import models
 from autotate_api.deps import QueueDep, SessionDep, SettingsDep, root_path, safe_path
-from autotate_api.queue import JobQueue
+from autotate_api.jobs import latest_job, queue_job, require_idle
 from common import schemas as s
 from common.scan import PlateCandidate, scan_directory
 
 router = APIRouter()
-# A running job that has not reported for this long is taken to have died with its worker.
-STALE_AFTER = timedelta(minutes=10)
 CODE_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
 
 
@@ -95,20 +92,6 @@ def _sequence(session: Session, show_id: int, code: str) -> models.Sequence:
     return sequence
 
 
-def _queue_ingest(session: Session, queue: JobQueue, shot: models.Shot) -> None:
-    """Create an ingest job, commit, and hand it to the worker."""
-    job = models.Job(shot_id=shot.id, kind="ingest")
-    session.add(job)
-    session.commit()
-    try:
-        queue.ingest(shot.id, job.id)
-    except Exception as error:
-        job.state, job.error = s.JobState.FAILED, f"could not queue the job: {error}"
-        shot.status = s.ShotStatus.FAILED
-        session.commit()
-        raise HTTPException(503, "the job queue is not reachable") from error
-
-
 def _checked_plates(settings: SettingsDep, request: ImportRequest) -> list[PlateCandidate]:
     """Scan again and accept only plates the scan itself found for that shot."""
     base = root_path(settings, request.root)
@@ -152,20 +135,21 @@ def import_shots(
         session.add(shot)
         session.flush()
         result.created.append(shot.id)
-        _queue_ingest(session, queue, shot)
+        queue_job(session, shot, "ingest", queue.ingest, s.ShotStatus.FAILED)
     session.commit()
     return result
 
 
-def _latest_jobs(session: Session) -> dict[int, s.Job]:
-    jobs = session.scalars(select(models.Job).order_by(models.Job.id))
+def _latest_ingest_jobs(session: Session) -> dict[int, s.Job]:
+    query = select(models.Job).where(models.Job.kind == "ingest").order_by(models.Job.id)
+    jobs = session.scalars(query)
     return {job.shot_id: s.Job.model_validate(job) for job in jobs}
 
 
 @router.get("/tree", response_model=list[ShowNode])
 def tree(session: SessionDep) -> list[ShowNode]:
     """Return every show with its sequences, shots and latest job."""
-    jobs = _latest_jobs(session)
+    jobs = _latest_ingest_jobs(session)
     shots: dict[int, list[ShotSummary]] = {}
     for shot in session.scalars(select(models.Shot).order_by(models.Shot.code)):
         summary = ShotSummary(shot=s.Shot.model_validate(shot), job=jobs.get(shot.id))
@@ -191,9 +175,7 @@ def _shot(session: Session, shot_id: int) -> models.Shot:
 def shot_detail(shot_id: int, session: SessionDep, settings: SettingsDep) -> ShotDetail:
     """Return a shot, its latest job and the frames that can be viewed."""
     shot = _shot(session, shot_id)
-    job = session.scalar(
-        select(models.Job).where(models.Job.shot_id == shot_id).order_by(models.Job.id.desc())
-    )
+    job = latest_job(session, shot_id, "ingest")
     proxies = settings.data_root / str(shot_id) / ImageSize.PROXY
     frames = sorted(int(p.stem) for p in proxies.glob("*.jpg")) if proxies.is_dir() else []
     return ShotDetail(
@@ -203,38 +185,17 @@ def shot_detail(shot_id: int, session: SessionDep, settings: SettingsDep) -> Sho
     )
 
 
-def _is_stale(job: models.Job) -> bool:
-    updated = job.updated_at
-    if updated.tzinfo is None:
-        updated = updated.replace(tzinfo=UTC)
-    return job.state == s.JobState.RUNNING and datetime.now(UTC) - updated > STALE_AFTER
-
-
 @router.post("/shots/{shot_id}/ingest", response_model=ShotSummary)
 def ingest_again(
     shot_id: int, request: IngestAgain, session: SessionDep, queue: QueueDep
 ) -> ShotSummary:
     """Run ingest again, optionally with another colour space."""
     shot = _shot(session, shot_id)
-    active = session.scalars(
-        select(models.Job).where(
-            models.Job.shot_id == shot_id,
-            models.Job.state.in_([s.JobState.QUEUED, s.JobState.RUNNING]),
-        )
-    ).all()
-    if any(not _is_stale(job) for job in active):
-        raise HTTPException(409, "this shot already has a job in progress")
-    for job in active:
-        job.state, job.error = s.JobState.FAILED, "the worker stopped while running this job"
+    require_idle(session, shot_id)
     shot.colorspace = request.colorspace or None
     shot.status = s.ShotStatus.NEW
-    _queue_ingest(session, queue, shot)
-    latest = session.scalars(
-        select(models.Job).where(models.Job.shot_id == shot_id).order_by(models.Job.id.desc())
-    ).first()
-    return ShotSummary(
-        shot=s.Shot.model_validate(shot), job=s.Job.model_validate(latest) if latest else None
-    )
+    job = queue_job(session, shot, "ingest", queue.ingest, s.ShotStatus.FAILED)
+    return ShotSummary(shot=s.Shot.model_validate(shot), job=s.Job.model_validate(job))
 
 
 @router.get("/shots/{shot_id}/frames/{frame}/{size}.jpg", response_class=FileResponse)

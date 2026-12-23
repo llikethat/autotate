@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     model_repos_root: Path = Path("/models")
     ocio_config: str = ""
 
+    prompts_root: Path = Path("prompts")
+    scope_source: Literal["typed", "mock"] = "typed"
+
     video_start_frame: int = Field(default=1001, ge=0)
 
     database_url: str = "postgresql+pg8000://autotate:autotate@postgres:5432/autotate"

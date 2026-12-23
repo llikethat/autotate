@@ -11,6 +11,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv export --frozen --only-group worker --no-emit-project -o requirements.txt \
     && uv pip install --system --require-hashes -r requirements.txt
 COPY packages/common ./common
+COPY prompts ./prompts
 COPY services/worker/ ./
 COPY services/api/autotate_api ./autotate_api
 CMD ["celery", "-A", "autotate_worker.app", "worker", "--loglevel=INFO"]

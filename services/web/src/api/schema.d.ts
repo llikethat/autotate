@@ -204,10 +204,173 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Departments
+         * @description List the studio's departments and which are enabled.
+         */
+        get: operations["departments_departments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Select Departments
+         * @description Save which departments are enabled.
+         */
+        put: operations["select_departments_settings_departments_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shots/{shot_id}/scope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shot Scope
+         * @description Return a shot's scope text at each level, the merged text and its tasks.
+         */
+        get: operations["shot_scope_shots__shot_id__scope_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scope/{level}/{owner_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Scope
+         * @description Save the typed scope of a show, sequence or shot. Empty text removes it.
+         */
+        put: operations["save_scope_scope__level___owner_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shots/{shot_id}/scope/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Scope
+         * @description Queue scope parsing. It replaces the shot's tasks.
+         */
+        post: operations["parse_scope_shots__shot_id__scope_parse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shots/{shot_id}/scope-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Item
+         * @description Add a task by hand.
+         */
+        post: operations["add_item_shots__shot_id__scope_items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scope-items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Item
+         * @description Change a task.
+         */
+        put: operations["update_item_scope_items__item_id__put"];
+        post?: never;
+        /**
+         * Delete Item
+         * @description Delete a task and return what it was.
+         */
+        delete: operations["delete_item_scope_items__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** DepartmentSelection */
+        DepartmentSelection: {
+            /** Enabled */
+            enabled: string[];
+        };
+        /** DepartmentState */
+        DepartmentState: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /**
+             * Annotates
+             * @default false
+             */
+            annotates: boolean;
+            /** Enabled */
+            enabled: boolean;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -295,6 +458,14 @@ export interface components {
          * @enum {string}
          */
         JobState: "queued" | "running" | "succeeded" | "failed";
+        /** LevelScope */
+        LevelScope: {
+            level: components["schemas"]["ScopeLevel"];
+            /** Owner Id */
+            owner_id: number;
+            /** Text */
+            text: string;
+        };
         /** Listing */
         Listing: {
             root: components["schemas"]["PlateRoot"];
@@ -349,6 +520,44 @@ export interface components {
             path: string;
             /** Shots */
             shots: components["schemas"]["ShotScan"][];
+        };
+        /** ScopeItem */
+        ScopeItem: {
+            task_type: components["schemas"]["TaskType"];
+            /** Target Phrase */
+            target_phrase: string;
+            /** Description */
+            description: string;
+            /** Priority */
+            priority: number;
+            /** Id */
+            id: number;
+            /** Shot Id */
+            shot_id: number;
+            source_level: components["schemas"]["ScopeLevel"];
+        };
+        /**
+         * ScopeItemFields
+         * @description What a supervisor or the model states about one task.
+         */
+        ScopeItemFields: {
+            task_type: components["schemas"]["TaskType"];
+            /** Target Phrase */
+            target_phrase: string;
+            /** Description */
+            description: string;
+            /** Priority */
+            priority: number;
+        };
+        /**
+         * ScopeLevel
+         * @enum {string}
+         */
+        ScopeLevel: "show" | "sequence" | "shot";
+        /** ScopeText */
+        ScopeText: {
+            /** Text */
+            text: string;
         };
         /** SequenceNode */
         SequenceNode: {
@@ -412,6 +621,20 @@ export interface components {
             /** Skipped Reason */
             skipped_reason?: string | null;
         };
+        /** ShotScope */
+        ShotScope: {
+            /** Levels */
+            levels: components["schemas"]["LevelScope"][];
+            /** Fetched */
+            fetched: string;
+            /** Effective */
+            effective: string;
+            /** Items */
+            items: components["schemas"]["ScopeItem"][];
+            job: components["schemas"]["Job"] | null;
+            /** Note */
+            note: string | null;
+        };
         /**
          * ShotStatus
          * @enum {string}
@@ -436,6 +659,11 @@ export interface components {
             /** Sequences */
             sequences: components["schemas"]["SequenceNode"][];
         };
+        /**
+         * TaskType
+         * @enum {string}
+         */
+        TaskType: "roto" | "garbage_matte" | "core_matte" | "paint_marker" | "paint_wire_rig" | "paint_object" | "paint_shadow" | "clean_plate" | "paint_cleanup" | "other";
         /** UploadState */
         UploadState: {
             /** Received */
@@ -752,6 +980,258 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    departments_departments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentState"][];
+                };
+            };
+        };
+    };
+    select_departments_settings_departments_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepartmentSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentState"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_scope_shots__shot_id__scope_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotScope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_scope_scope__level___owner_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                level: components["schemas"]["ScopeLevel"];
+                owner_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopeText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeText"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_scope_shots__shot_id__scope_parse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_item_shots__shot_id__scope_items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopeItemFields"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_item_scope_items__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopeItemFields"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_item_scope_items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeItem"];
+                };
             };
             /** @description Validation Error */
             422: {

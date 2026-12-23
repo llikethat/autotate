@@ -3,7 +3,7 @@
 from celery import Celery
 from celery.signals import setup_logging
 
-from autotate_worker.tasks import run_ingest
+from autotate_worker.tasks import run_ingest, run_parse_scope
 from common.config import get_settings
 from common.logging import configure_logging
 
@@ -31,3 +31,9 @@ def ping() -> str:
 def ingest(shot_id: int, job_id: int) -> None:
     """Build the proxies of one shot (section 6, step 1)."""
     run_ingest(shot_id, job_id)
+
+
+@app.task(name="autotate.parse_scope")
+def parse_scope(shot_id: int, job_id: int) -> None:
+    """Turn the shot's scope text into roto and paint tasks (section 6, step 3)."""
+    run_parse_scope(shot_id, job_id)

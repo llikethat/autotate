@@ -18,16 +18,19 @@
 - [x] PNG, EXR and MOV fixtures
 - [ ] Not measured: ingest time and disk use for long 4K sequences
 
+## Phase 2: Departments + scope — done, waiting for the owner's confirmation
+- [x] Department definitions, Settings page, enabled departments stored in the database
+- [x] Typed scope per show, sequence and shot, merged by level; `ScopeSource` with mock
+- [x] Scope parsing as a worker job against the mock model; tasks can be added, edited, deleted
+- [x] Upload of single videos and loose plate files, besides sequence folders
+- [ ] Not tested: real language understanding. The mock model only matches keywords (Phase 6)
+
 ## Code that no longer matches the spec (change it in the named phase)
-- `TaskType` lacks `paint_shadow` and `clean_plate` (Phase 2).
-- No `Department` or `AppSetting`; no `ScopeDoc.department`, `camera_motion`, `tracker_id`, `source` or
-  `external_ref` columns (Phase 2 migration).
-- The new settings are not in `config.py` or `.env.example` (Phases 2 and 3).
+- No `camera_motion` column, and the Phase 3 settings are not in `config.py`.
+- "Re-run from step 5" after editing tasks needs the Phase 3 pipeline.
 
 ## Questions to settle
-- Items added to CLAUDE.md section 15: the in-house API contract, folder layout,
-  moving-camera keyframes.
+- Folder layout and the moving-camera keyframe rule (CLAUDE.md section 15).
 - One polygon per annotation cannot describe holes or split shapes. Decide before Phase 3.
-- Local users and roles (CLAUDE.md section 12) are not assigned to a phase. Proposed: Phase 4.
 - Phase 6: test how well Grounding DINO and SAM 2.1 isolate soft shadows.
-- No login exists yet, so anyone who can open the web page can upload and import.
+- No login in this build, so anyone who can open the web page can upload and change scope.

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { api, type ShowNode } from './api/client';
 import { AddShots } from './AddShots';
+import { Settings } from './Settings';
 import { ShotTree } from './ShotTree';
 import { Viewer } from './Viewer';
 
@@ -10,6 +11,7 @@ const COLORSPACES = ['ACEScg', 'ACES2065-1', 'ACEScct', 'sRGB', 'ARRI LogC3 (EI8
 export function App() {
   const [shows, setShows] = useState<ShowNode[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
+  const [settings, setSettings] = useState(false);
   const [error, setError] = useState('');
 
   const refresh = useCallback(() => {
@@ -32,14 +34,34 @@ export function App() {
     <main>
       <aside>
         <h1>Autotate</h1>
-        <button type="button" onClick={() => setSelected(null)}>
-          Add shots
-        </button>
+        <div className="row">
+          <button
+            type="button"
+            onClick={() => {
+              setSelected(null);
+              setSettings(false);
+            }}
+          >
+            Add shots
+          </button>
+          <button type="button" onClick={() => setSettings(true)}>
+            Settings
+          </button>
+        </div>
         {error && <p className="error">{error}</p>}
-        <ShotTree shows={shows} selected={selected} onSelect={setSelected} />
+        <ShotTree
+          shows={shows}
+          selected={settings ? null : selected}
+          onSelect={(id) => {
+            setSelected(id);
+            setSettings(false);
+          }}
+        />
       </aside>
       <div className="content">
-        {selected === null ? (
+        {settings ? (
+          <Settings />
+        ) : selected === null ? (
           <AddShots onImported={refresh} />
         ) : (
           <Viewer key={selected} shotId={selected} />

@@ -6,5 +6,6 @@ COPY pyproject.toml uv.lock ./
 RUN uv export --frozen --only-group api --no-emit-project -o requirements.txt \
     && uv pip install --system --require-hashes -r requirements.txt
 COPY packages/common ./common
+COPY prompts ./prompts
 COPY services/api/ ./
 CMD ["uvicorn", "autotate_api.main:app", "--host", "0.0.0.0", "--port", "8000"]

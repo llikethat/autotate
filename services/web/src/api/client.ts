@@ -14,6 +14,12 @@ export type ImportRequest = Schemas['ImportRequest'];
 export type ImportResult = Schemas['ImportResult'];
 export type UploadState = Schemas['UploadState'];
 export type PlateRoot = Schemas['PlateRoot'];
+export type Department = Schemas['DepartmentState'];
+export type ShotScope = Schemas['ShotScope'];
+export type ScopeLevel = Schemas['ScopeLevel'];
+export type ScopeItem = Schemas['ScopeItem'];
+export type ScopeItemFields = Schemas['ScopeItemFields'];
+export type TaskType = Schemas['TaskType'];
 
 export class ApiError extends Error {
   constructor(
@@ -34,9 +40,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
-function post<T>(path: string, body: unknown): Promise<T> {
+function post<T>(path: string, body: unknown, method = 'POST'): Promise<T> {
   return request<T>(path, {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
@@ -58,6 +64,18 @@ export const api = {
       `/uploads/chunk?${new URLSearchParams({ path, offset: `${offset}`, total: `${total}` })}`,
       { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: chunk },
     ),
+  departments: () => request<Department[]>('/departments'),
+  selectDepartments: (enabled: string[]) =>
+    post<Department[]>('/settings/departments', { enabled }, 'PUT'),
+  scope: (id: number) => request<ShotScope>(`/shots/${id}/scope`),
+  saveScope: (level: ScopeLevel, owner: number, text: string) =>
+    post(`/scope/${level}/${owner}`, { text }, 'PUT'),
+  parseScope: (id: number) => post<Job>(`/shots/${id}/scope/parse`, {}),
+  addItem: (shot: number, item: ScopeItemFields) =>
+    post<ScopeItem>(`/shots/${shot}/scope-items`, item),
+  updateItem: (id: number, item: ScopeItemFields) =>
+    post<ScopeItem>(`/scope-items/${id}`, item, 'PUT'),
+  deleteItem: (id: number) => request<ScopeItem>(`/scope-items/${id}`, { method: 'DELETE' }),
   frameUrl: (id: number, frame: number, size: 'proxy' | 'thumb', version: number) =>
     `/api/shots/${id}/frames/${frame}/${size}.jpg?v=${version}`,
 };

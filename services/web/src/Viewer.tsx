@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { api, type ShotDetail } from './api/client';
 import { nearestFrame, statusText, stepFrame } from './frames';
+import { ScopePanel } from './ScopePanel';
 
 const DEFAULT_FPS = 24;
 const PRELOAD = 8;
@@ -72,7 +73,9 @@ function Player({ detail }: { detail: ShotDetail }) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLInputElement && event.target.type !== 'range') return;
+      // Keys typed into a form field or pressed on a button belong to that control.
+      const target = event.target as HTMLElement;
+      if (target.closest('textarea, select, button, summary, input:not([type="range"])')) return;
       const step = event.shiftKey ? 10 : 1;
       if (event.key === 'ArrowRight') setFrame((f) => stepFrame(frames, f, step));
       else if (event.key === 'ArrowLeft') setFrame((f) => stepFrame(frames, f, -step));
@@ -162,6 +165,7 @@ export function Viewer({ shotId }: { shotId: number }) {
         <p className="warning">Missing frames: {shot.missing_frames.join(', ')}</p>
       )}
       {!busy && frames.length > 0 && <Player key={`${shot.id}-${job?.id}`} detail={detail} />}
+      <ScopePanel shotId={shot.id} ingested={shot.first_frame != null} />
       <Details detail={detail} />
       <ColorspaceForm key={shot.id} detail={detail} onQueued={load} />
     </section>

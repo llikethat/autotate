@@ -1,13 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { api, type PlateRoot, type ScanResult, type ShotScan } from './api/client';
+import { codeFrom } from './upload';
 import { Uploader } from './Uploader';
-
-const CODE = /[^A-Za-z0-9._-]+/g;
-
-function codeFrom(name: string | undefined): string {
-  return (name ?? '').replace(CODE, '_').replace(/^[._-]+/, '');
-}
 
 function describe(candidate: ShotScan['candidates'][number]): string {
   const range =

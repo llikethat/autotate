@@ -89,3 +89,13 @@ They stay unless one causes a technical problem.
 - **Symlinks inside a plate root are followed,** because studio shares often link plates.
 - **FFmpeg is the Debian package,** pinned to the 7.1 series.
 - Added dependencies: `openimageio` and `opencolorio` (named in CLAUDE.md), FFmpeg (worker image).
+
+## Phase 2
+- **The mock language model matches keywords** from `packages/common/fixtures/mock_vlm_scope.json`.
+  It exists so the pipeline and UI can be tested without a GPU. It does not understand text.
+- **Parsing a shot again replaces its tasks,** including hand edits. The UI asks first.
+- **Show and sequence scope is edited from a shot page,** next to the shot's own text.
+- **Departments are on or off studio-wide.** With roto and paint off, parsing is refused.
+- **No `openai` dependency yet.** The real client, structured output and retry arrive in Phase 6.
+- **Loose uploads** are stored as `folder/shot/file`: one shot per video, and one per image name
+  without its frame number.

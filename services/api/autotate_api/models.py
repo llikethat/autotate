@@ -71,8 +71,22 @@ class ScopeDoc(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     level: Mapped[s.ScopeLevel] = mapped_column(_enum(s.ScopeLevel))
     owner_id: Mapped[int] = mapped_column(index=True)
+    department: Mapped[str | None] = mapped_column(String(64))
+    source: Mapped[s.ScopeSourceName] = mapped_column(
+        _enum(s.ScopeSourceName), default=s.ScopeSourceName.TYPED, server_default="typed"
+    )
+    external_ref: Mapped[str | None] = mapped_column(String(256))
     raw_text: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AppSetting(Base):
+    """What the settings menu edits."""
+
+    __tablename__ = "app_setting"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[Any] = mapped_column(JSON)
 
 
 class Shot(Base):

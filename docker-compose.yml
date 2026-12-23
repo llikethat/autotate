@@ -13,6 +13,8 @@ x-python-env: &python-env
   DATABASE_URL: postgresql+pg8000://autotate:${POSTGRES_PASSWORD:-autotate}@postgres:5432/autotate
   REDIS_URL: redis://redis:6379/0
   VLM_BACKEND: ${VLM_BACKEND:-mock}
+  SCOPE_SOURCE: ${SCOPE_SOURCE:-typed}
+  PROMPTS_ROOT: /app/prompts
   SEGMENTER_BACKEND: ${SEGMENTER_BACKEND:-mock}
   SEGMENTER_BASE_URL: http://segmenter:8001
   OCIO_CONFIG: ${OCIO_CONFIG:-}

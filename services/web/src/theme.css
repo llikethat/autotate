@@ -147,3 +147,60 @@ input.scrubber {
 .warning {
   color: #fbbf24;
 }
+
+textarea {
+  font: inherit;
+  color: inherit;
+  background: #232329;
+  border: 1px solid #3f3f46;
+  border-radius: 4px;
+  padding: 6px 10px;
+  resize: vertical;
+}
+
+.levels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.level {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.level textarea {
+  align-self: stretch;
+}
+
+table.tasks {
+  width: 100%;
+}
+
+table.tasks td.wide {
+  width: 45%;
+}
+
+table.tasks td.wide input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+table.tasks input[type='number'] {
+  width: 4em;
+}
+
+table.tasks button {
+  margin-right: 6px;
+}
+
+pre {
+  white-space: pre-wrap;
+  font: inherit;
+}
+
+table.tasks td:last-child {
+  white-space: nowrap;
+}

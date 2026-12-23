@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Any, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -42,6 +42,8 @@ class TaskType(StrEnum):
     PAINT_MARKER = "paint_marker"
     PAINT_WIRE_RIG = "paint_wire_rig"
     PAINT_OBJECT = "paint_object"
+    PAINT_SHADOW = "paint_shadow"
+    CLEAN_PLATE = "clean_plate"
     PAINT_CLEANUP = "paint_cleanup"
     OTHER = "other"
 
@@ -93,6 +95,13 @@ class PlateRoot(StrEnum):
     """Files uploaded through the web UI, UPLOADS_ROOT."""
 
 
+class ScopeSourceName(StrEnum):
+    TYPED = "typed"
+    STUDIO_API = "studio_api"
+    """The studio's in-house API. Not built here; added later in the studio environment."""
+    MOCK = "mock"
+
+
 class Schema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -112,8 +121,22 @@ class ScopeDoc(Schema):
     id: int
     level: ScopeLevel
     owner_id: int
+    department: str | None = None
+    source: ScopeSourceName = ScopeSourceName.TYPED
+    external_ref: str | None = None
     raw_text: str
     created_at: datetime
+
+
+class Department(BaseModel):
+    code: str
+    name: str
+    annotates: bool = False
+
+
+class AppSetting(Schema):
+    key: str
+    value: Any
 
 
 class Shot(Schema):
@@ -144,20 +167,25 @@ class Shot(Schema):
         return self
 
 
-class ScopeItem(Schema):
-    id: int
-    shot_id: int
+class ScopeItemFields(Schema):
+    """What a supervisor or the model states about one task."""
+
     task_type: TaskType
     target_phrase: str
     description: str
-    priority: int
-    source_level: ScopeLevel
+    priority: int = Field(ge=1)
 
     @model_validator(mode="after")
-    def _phrase_length(self) -> "ScopeItem":
+    def _phrase_length(self) -> Self:
         if not 1 <= len(self.target_phrase.split()) <= 5:
             raise ValueError("target_phrase must be 1 to 5 words")
         return self
+
+
+class ScopeItem(ScopeItemFields):
+    id: int
+    shot_id: int
+    source_level: ScopeLevel
 
 
 class Track(Schema):
