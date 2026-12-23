@@ -4,6 +4,10 @@
 - Licence rule and the MoGe-3 exception: CLAUDE.md section 2, item 7 (2026-12-23).
 - All model weights, including the VLM, are in one local repository on the inference system.
 
+- **Product workflow** (2026-12-23): a sequence directory is scanned and each subfolder is a shot;
+  scope is read from ShotGrid; departments are selected in settings; keyframes depend on camera and
+  object motion. CLAUDE.md is updated to match. Owner's words cover the static-camera case only.
+
 ## Open items (CLAUDE.md section 15). All values below are ASSUMPTIONS until the owner answers
 | Item | Assumption |
 |---|---|
@@ -17,6 +21,12 @@
 | Container registry | Not supplied |
 | `MODEL_REPOS_ROOT` | Not supplied; needed before Phase 6 |
 | First VLM | To be chosen after inspecting the repository |
+| ShotGrid hosting and network path | Not reachable; mock and typed scope |
+| ShotGrid fields and pipeline step names | Task description per pipeline step |
+| Folder layout inside a shot | Plates anywhere below the shot folder |
+| Departments and their task types | `roto_paint` first |
+| Annotations for other departments | Marked region plus instruction from the scope |
+| Moving-camera keyframes | CLAUDE.md section 6, step 4 |
 
 ## Phase 0
 - **Valkey, not Redis.** Redis 7.4 is not permissively licensed. Same protocol and `REDIS_URL`.
@@ -49,3 +59,9 @@
 | vitest | Web tests |
 | openapi-typescript | Generates web types from OpenAPI |
 | typescript-eslint, eslint-plugin-react-hooks | TypeScript and React lint rules |
+
+## Workflow revision (spec only, no code yet)
+- **Own ShotGrid REST client on the standard library,** not `shotgun_api3`. It is BSD-3-Clause, so
+  allowed, but it is a large vendored library for a few read calls. No new dependency.
+- **Camera motion by phase correlation in NumPy.** No new dependency. OpenCV's wheels bundle FFmpeg.
+- **Departments are data files,** so a studio can add one without code changes.

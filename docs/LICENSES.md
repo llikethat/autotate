@@ -12,6 +12,13 @@ Rule: CLAUDE.md section 2, item 7. Checked on 2026-12-23 for the pinned versions
 | 4 | `certifi` (via `httpx`, tests) and `pathspec` (via `mypy`, type check) | MPL-2.0 | Development tools only, not in any runtime image | Drop `mypy` and FastAPI's test client |
 | 5 | NVIDIA driver, container toolkit and CUDA libraries (Phase 6, not used yet) | NVIDIA proprietary | GPU inference with PyTorch and vLLM | None on NVIDIA GPUs |
 
+Row 4 also affects Phase 2 and later: the `openai` client named in CLAUDE.md depends on `httpx`,
+which depends on `certifi`, so MPL-2.0 would ship in the worker image. If that is not approved, call
+the OpenAI-compatible API with the standard library instead.
+
+ShotGrid itself is Autodesk's proprietary service that the studio already runs. Autotate would only
+call its API and ships no Autodesk code.
+
 ## Models
 
 | Model | Licence | Checked at |

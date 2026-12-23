@@ -4,12 +4,14 @@ This file is the project brief and the working rules. Read it fully at the start
 
 ## 1. What we are building
 
-A web application for VFX studios, running entirely on an internal network (no internet). It takes:
+A web application for VFX studios, running on an internal network. A user points it at a directory, normally a **sequence**, whose subdirectories are **shots**. It:
 
-- a **plate** (an image sequence or a video file for one shot), and
-- a **scope of work** written as a VFX breakdown at show, sequence, or shot level,
+1. reads every shot's plate (EXR or JPEG sequence, or MOV),
+2. gets each shot's **scope of work** from the studio's production tracker (ShotGrid), or from typed text,
+3. picks key frames according to how the camera and objects move, and
+4. produces **annotated frames** that tell each selected **department** what to do on that shot, according to that department's scope only.
 
-and produces **annotated frames** that tell the Roto & Paint team exactly what to do: which objects need roto (spline mattes), which areas need paint-out or cleanup, over which frame ranges, and how difficult each task is. A supervisor reviews, corrects, and approves the annotations in the browser, then exports a brief.
+Departments are chosen in a settings menu: for example roto and paint, animation, lighting, compositing, layout, camera matchmove and FX. Roto and paint is the first one built in full; it needs roto (spline mattes), paint-out and cleanup areas, frame ranges and difficulty. A supervisor reviews, corrects and approves the annotations in the browser, then exports a brief.
 
 The system must find and mark the regions on its own from the written scope. It must handle both chroma shots (green/blue screen) and non-chroma shots.
 
@@ -18,6 +20,9 @@ The system must find and mark the regions on its own from the written scope. It 
 | Term | Meaning |
 |---|---|
 | Plate | The filmed footage for a shot, as scanned or delivered |
+| Department | A studio team that receives its own scope and annotations, e.g. `roto_paint`, `lighting` |
+| Production tracker | The studio's task management system. ShotGrid (now Autodesk Flow Production Tracking) is the first one supported |
+| Scope source | Where scope text comes from: the production tracker or typed text |
 | Roto | Hand-drawn animated spline mattes isolating an object |
 | Paint / cleanup | Removing unwanted things: wires, rigs, tracking markers, crew, boom mics, logos, blemishes |
 | Chroma shot | Shot against green or blue screen. Work is usually garbage mattes, core mattes, edge/hair detail, markers on the screen, spill areas |
@@ -29,7 +34,8 @@ The system must find and mark the regions on its own from the written scope. It 
 
 ## 2. Hard constraints
 
-1. **No network access at runtime.** No CDN scripts, no web fonts, no telemetry, no model downloads at startup. Every asset is bundled in the image or mounted from a volume. Set `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1` in every Python container.
+1. **No internet access at runtime.** No CDN scripts, no web fonts, no telemetry, no model downloads at startup. Every asset is bundled in the image or mounted from a volume. Set `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1` in every Python container.
+   - **Possible single exception, not yet confirmed by the owner:** a connection from the server to the configured production tracker (ShotGrid is normally hosted online). Until the owner says how the server reaches it, no code makes a real tracker connection; use the mock tracker and typed scope.
 2. **All heavy computation runs server-side on GPU.** The browser only displays proxies and edits annotations. Never run model inference in the browser.
 3. **Must run in two deployment modes from the same container images:**
    - a single GPU server using Docker Compose
@@ -51,8 +57,8 @@ Six services. Keep them separate; do not merge GPU code into the API.
 | Service | Tech | GPU | Responsibility |
 |---|---|---|---|
 | `web` | React + TypeScript + Vite, served by nginx | no | UI: shot browser, frame viewer, annotation overlay and editor, review, export |
-| `api` | Python 3.11, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2 | no | REST API, auth, job creation, serves proxies and annotation data |
-| `worker` | Python, Celery | no | Ingest (OpenImageIO, OpenColorIO, ffmpeg once approved), keyframe selection, pipeline orchestration, export rendering |
+| `api` | Python 3.11, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2 | no | REST API, auth, settings, directory scan, job creation, serves proxies and annotation data |
+| `worker` | Python, Celery | no | Scope fetch from the scope source, ingest (OpenImageIO, OpenColorIO, ffmpeg once approved), keyframe selection, pipeline orchestration, export rendering |
 | `vlm` | vLLM OpenAI-compatible server | yes | Runs the vision-language model (Qwen-VL or Gemma) |
 | `segmenter` | Python, FastAPI, PyTorch | yes | Open-vocabulary detection (Grounding DINO), segmentation and video tracking (SAM 2.1 Hiera Large), and optional depth estimation (MoGe-3 ViT-L) |
 | infra | PostgreSQL, Valkey | no | Database; Celery broker and result backend. Valkey (BSD) speaks the Redis protocol; Redis 7.4 is not permissively licensed |
@@ -89,6 +95,7 @@ Create exactly this layout. Do not invent extra top-level folders.
 ├── packages/
 │   └── common/         # Shared Python: Pydantic schemas, config, clients
 ├── prompts/            # VLM prompt templates as .md files, one per pipeline step
+│   └── departments/    # One definition (.json) and prompt guidance (.md) per department
 ├── deploy/
 │   ├── helm/           # Helm chart
 │   ├── licenses/       # Licence check used by `make licenses`
@@ -105,16 +112,18 @@ Create exactly this layout. Do not invent extra top-level folders.
 
 Define these as SQLAlchemy models in `services/api` and as Pydantic schemas in `packages/common`. The Pydantic schemas are the single source of truth; generate the TypeScript types for `web` from the FastAPI OpenAPI document, do not hand-write them.
 
-- **Show** → has many **Sequence** → has many **Shot**.
-- **ScopeDoc**: `id`, `level` (`show` | `sequence` | `shot`), `owner_id`, `raw_text`, `created_at`. Scope is inherited: a shot's effective scope is show scope + sequence scope + shot scope. Shot-level text overrides sequence-level, which overrides show-level, when they conflict.
-- **Shot**: `id`, `sequence_id`, `code` (e.g. `SQ010_SH0040`), `plate_path`, `first_frame`, `last_frame`, `width`, `height`, `colorspace`, `shot_type` (`chroma_green` | `chroma_blue` | `non_chroma` | `unknown`), `status`.
-- **ScopeItem** (produced by scope parsing, one per task): `id`, `shot_id`, `task_type`, `target_phrase`, `description`, `priority`, `source_level`.
-  - `task_type` is one of: `roto`, `garbage_matte`, `core_matte`, `paint_marker`, `paint_wire_rig`, `paint_object`, `paint_cleanup`, `other`.
+- **Show** → has many **Sequence** → has many **Shot**. A show is a ShotGrid project.
+- **Department**: `code`, `name`, `tracker_step` (the matching pipeline step name in the tracker), `task_types` (allowed list). Defined in `prompts/departments/`, so adding a department needs no code change. Which departments are enabled is a setting stored in the database.
+- **AppSetting**: `key`, `value`. Holds what the settings menu edits.
+- **ScopeDoc**: `id`, `level` (`show` | `sequence` | `shot`), `owner_id`, `department`, `source` (`typed` | `shotgrid` | `mock`), `external_ref` (nullable), `raw_text`, `created_at`. A null `department` applies to every department. Scope is inherited: a shot's effective scope is show scope + sequence scope + shot scope. Shot-level text overrides sequence-level, which overrides show-level, when they conflict.
+- **Shot**: `id`, `sequence_id`, `code` (e.g. `SQ010_SH0040`), `plate_path`, `first_frame`, `last_frame`, `width`, `height`, `colorspace`, `shot_type` (`chroma_green` | `chroma_blue` | `non_chroma` | `unknown`), `camera_motion` (`static` | `moving` | `unknown`), `tracker_id` (nullable), `status`.
+- **ScopeItem** (produced by scope parsing, one per task): `id`, `shot_id`, `department`, `task_type`, `target_phrase`, `description`, `priority`, `source_level`.
+  - `task_type` must be in the department's `task_types`. For `roto_paint`: `roto`, `garbage_matte`, `core_matte`, `paint_marker`, `paint_wire_rig`, `paint_object`, `paint_cleanup`, `other`. Other departments start with `note` and `other` until the owner supplies their task lists.
   - `target_phrase` is a short noun phrase of 1 to 5 words for the segmenter, e.g. `boom microphone`, `tracking marker`, `man in red jacket`.
-- **Annotation**: `id`, `shot_id`, `scope_item_id` (nullable), `frame`, `task_type`, `bbox`, `polygon`, `mask_path`, `label`, `instruction`, `complexity` (`low` | `medium` | `high`), `complexity_reasons` (list of strings), `confidence` (0–1), `source` (`model` | `human`), `status` (`proposed` | `approved` | `rejected`), `track_id`, `depth_order` (nullable integer; 1 = nearest to camera among annotations on that frame; null when depth is off).
+- **Annotation**: `id`, `shot_id`, `scope_item_id` (nullable), `department`, `frame`, `task_type`, `bbox`, `polygon`, `mask_path`, `label`, `instruction`, `complexity` (`low` | `medium` | `high`), `complexity_reasons` (list of strings), `confidence` (0–1), `source` (`model` | `human`), `status` (`proposed` | `approved` | `rejected`), `track_id`, `depth_order` (nullable integer; 1 = nearest to camera among annotations on that frame; null when depth is off).
 - **Track**: `id`, `shot_id`, `scope_item_id`, `first_frame`, `last_frame`, `visible_ranges` (list of `[start, end]`). One track per object instance followed through the shot.
 - **Flag**: something the model noticed that is NOT in the written scope (e.g. an unlisted crew reflection). Fields: `shot_id`, `frame`, `bbox`, `note`. Flags are never tasks. They are shown separately as "Not in scope — confirm with supervisor".
-- **Job**: `id`, `shot_id`, `kind`, `state`, `progress`, `error`, timestamps.
+- **Job**: `id`, `shot_id`, `kind`, `state`, `progress`, `error`, timestamps. Running a sequence creates one job per shot, so one failed shot does not stop the others.
 
 ### Coordinate convention
 
@@ -124,11 +133,16 @@ All geometry is stored **normalized 0.0–1.0, origin top-left, x right, y down*
 
 Each step is one Celery task. Each task is idempotent and can be re-run alone. Each writes its result to the database before the next starts.
 
-1. **Ingest.** Input: a path under `PLATES_ROOT` (a folder of frames or one video file). Detect the frame range from filenames. Read with OpenImageIO (EXR, DPX, PNG, JPG, TIFF) or ffmpeg (MOV, MP4). Convert to display sRGB using OpenColorIO with the config at `OCIO_CONFIG` and the shot's `colorspace`. Write JPEG proxies (long edge 1920 px) and thumbnails (long edge 320 px) under `DATA_ROOT/{shot_id}/`. **Models only ever see these sRGB proxies, never raw linear or log data.**
+0. **Scan.** Input: a directory under `PLATES_ROOT`, normally a sequence. Each immediate subdirectory is one shot, and its folder name is the shot code. Search inside each shot folder for EXR, JPEG (also DPX, PNG, TIFF) sequences and MOV/MP4 files. Show what was found and let the user confirm before creating shots. When a shot has more than one candidate plate, propose EXR first, then other image sequences, then video, and let the user change it. A folder with no plate is listed as skipped with the reason.
+1. **Ingest.** Input: the confirmed plate of one shot (a frame sequence or one video file). MOV and MP4 need FFmpeg, which is waiting for licence approval (`docs/LICENSES.md`); until then report them as "not yet supported". Detect the frame range from filenames. Read with OpenImageIO (EXR, DPX, PNG, JPG, TIFF) or ffmpeg (MOV, MP4). Convert to display sRGB using OpenColorIO with the config at `OCIO_CONFIG` and the shot's `colorspace`. Write JPEG proxies (long edge 1920 px) and thumbnails (long edge 320 px) under `DATA_ROOT/{shot_id}/`. **Models only ever see these sRGB proxies, never raw linear or log data.**
 2. **Classify shot type.** First a deterministic check: convert sampled proxies to HSV and measure the fraction of pixels in a saturated green band and a saturated blue band. Above a threshold (configurable, start at 25%) → chroma candidate. Then ask the VLM to confirm using 3 frames. Save `shot_type`.
-3. **Parse scope.** Build the effective scope text for the shot (section 5 inheritance). Send it to the VLM with 3 representative frames and the `shot_type`. The VLM returns a JSON list of ScopeItems. For chroma shots the prompt must tell the VLM to think in terms of garbage mattes, core mattes, edge detail, markers on the screen, and objects crossing the screen edge. For non-chroma shots, full roto.
-4. **Select keyframes.** Always include first, middle, and last frame. Add frames where content changes: compute mean absolute difference between consecutive downscaled grayscale proxies and pick local peaks. Cap at `MAX_KEYFRAMES` (default 12).
-5. **Localize.** For every ScopeItem, call the segmenter's video endpoint with `target_phrase`, the proxy folder, and the keyframe list. Inside the segmenter:
+3. **Fetch and parse scope.** For each enabled department, read the shot's scope from the scope source (section 6a) and save it as ScopeDocs. Build the effective scope text for that shot and department (section 5 inheritance); text of other departments is never included. A department with no scope on a shot is skipped and listed as "no scope found". Send each effective scope to the VLM with 3 representative frames, the `shot_type` and the department's prompt guidance. The VLM returns a JSON list of ScopeItems. For chroma shots the prompt must tell the VLM to think in terms of garbage mattes, core mattes, edge detail, markers on the screen, and objects crossing the screen edge. For non-chroma shots, full roto.
+4. **Select keyframes.** Keyframes are where detection runs and what the artist is shown; tracking still covers every frame. Cap at `MAX_KEYFRAMES` (default 12).
+   - **Camera motion.** Estimate the image shift between consecutive downscaled grayscale proxies (phase correlation, NumPy). The camera is `static` when the accumulated shift never exceeds `CAMERA_STATIC_THRESHOLD` (start 0.02 of frame width).
+   - **Static camera.** First, middle and last frame, plus local peaks of the mean absolute frame difference, which show objects moving.
+   - **Moving camera (ASSUMPTION, owner to confirm).** First, middle and last frame; a new keyframe each time the view has shifted more than `KEYFRAME_VIEW_SHIFT` (start 0.15 of frame width) since the previous one; plus peaks of the difference left after aligning frames by the estimated shift, which show objects moving.
+   - Phase correlation measures translation only. Zoom, rotation and parallax count as change, which adds keyframes rather than losing them.
+5. **Localize.** For every ScopeItem (of every enabled department), call the segmenter's video endpoint with `target_phrase`, the proxy folder, and the keyframe list. Inside the segmenter:
    1. **Detect on keyframes.** Run Grounding DINO on each keyframe with the phrase. Grounding DINO expects lowercase text with each phrase ending in ` .` (space, full stop). Keep boxes above `GDINO_BOX_THRESHOLD` (start 0.30) and `GDINO_TEXT_THRESHOLD` (start 0.25). Apply non-maximum suppression (IoU 0.5). Drop boxes covering more than 90% of the frame.
    2. **Segment.** Give each kept box to the SAM 2.1 image predictor as a box prompt to get a mask.
    3. **Propagate.** Load the proxy folder into the SAM 2.1 video predictor. Add the first keyframe's masks as objects, propagate forward and backward through the whole shot.
@@ -140,8 +154,18 @@ Each step is one Celery task. Each task is idempotent and can be re-run alone. E
    Practical rules: the SAM 2.1 video predictor needs a folder of JPEG frames with integer file names; create a symlink folder under `DATA_ROOT` that maps real frame numbers to that naming, and map back in results. Run the video predictor on the proxies, not on full-resolution plates. Keep frames on CPU and move them to GPU in batches so a 300-frame shot does not exhaust VRAM. Free the predictor state after each shot.
 6. **Depth order (optional, only when `DEPTH_BACKEND` is not `none`).** For each keyframe, call the segmenter's depth endpoint to get a depth map. For each candidate mask on that frame, take the median depth inside the mask. Rank candidates nearest-first and save as `depth_order`. If two candidates' boxes overlap, record which is in front; this is passed to the next step as evidence for the `occlusion` complexity reason. Depth is estimated per frame and is not stable frame to frame, so use it only for ordering within one frame. Never compare depth values across frames, and never show metric distances in the UI.
 7. **Verify and describe.** For every ScopeItem and keyframe, draw the candidate regions on the proxy as numbered outlines (set-of-marks style) and send that image to the VLM with the ScopeItem. The VLM returns: which numbers match, `complexity`, `complexity_reasons` (from a fixed list: `motion_blur`, `fine_hair`, `transparency`, `occlusion`, `fast_motion`, `soft_focus`, `small_target`, `screen_edge_crossing`), and a one- to two-sentence `instruction` for the artist. Create Annotations with status `proposed`. Discard candidates the VLM rejects.
-8. **Flag unlisted items.** One VLM call per keyframe: "list anything visible that would normally need cleanup but is not in this scope". Run each returned phrase through the segmenter's image endpoint to get a box. Save as Flags.
+8. **Flag unlisted items.** One VLM call per keyframe and department that asks for flags (at first only `roto_paint`): "list anything visible that would normally need cleanup but is not in this scope". Run each returned phrase through the segmenter's image endpoint to get a box. Save as Flags.
 9. **Ready for review.** Set shot status to `needs_review`.
+
+### 6a. Scope sources
+
+One Python interface, `ScopeSource`, in `packages/common`: find a show, sequence and shot in the source, and return scope text for a shot and a department at each level. Implementations: `typed`, `mock` (fixture JSON) and `shotgrid`. Other trackers can be added behind the same interface.
+
+- The tracker connection is **read-only** (ASSUMPTION): nothing is written back to ShotGrid.
+- ShotGrid is read through its REST API with a script name and script key (`client_credentials`), using a small client of our own. Which entity and field hold the scope differs between studios, so the mapping is configurable.
+- A shot folder is matched to a tracker shot by shot code (ASSUMPTION). Unmatched shots are shown so the user can match them by hand or type the scope.
+- Typed scope always works and can override or add to tracker text.
+- A tracker error fails that shot's job with a readable message. It never falls back silently to empty or old scope.
 
 ### VLM call rules
 
@@ -179,14 +203,16 @@ The whole pipeline, the UI, and all tests must pass in mock mode with `make test
 
 Pages:
 
-1. **Shows / Sequences / Shots** — tree browser with status badges. Create a shot by entering a plate path under `PLATES_ROOT`.
-2. **Scope editor** — text area per level (show, sequence, shot). Shows the effective merged scope for a shot and the parsed ScopeItems. ScopeItems can be edited, added, deleted, and the pipeline re-run from step 5.
+0. **Settings** — enable departments (multiple choice); choose the scope source; ShotGrid site URL, script name, field mapping and a "Test connection" button. The script key is supplied by the server's secret configuration, not typed into the browser (ASSUMPTION).
+1. **Shows / Sequences / Shots** — tree browser with status badges. Add shots by choosing a sequence directory under `PLATES_ROOT` and confirming the scan result. Run the pipeline on one shot or the whole sequence.
+2. **Scope editor** — text area per level (show, sequence, shot) and department, showing the text fetched from the tracker. Shows the effective merged scope for a shot and the parsed ScopeItems. ScopeItems can be edited, added, deleted, and the pipeline re-run from step 5.
 3. **Shot review** (the main page):
    - Frame viewer with timeline scrubber showing real frame numbers. Keyboard: left/right = one frame, shift = ten frames, space = play.
    - Overlay drawn on an HTML canvas over the proxy: polygon outline + label per annotation, coloured by `task_type`. Fixed colour per task type, defined once in a theme file.
    - Timeline rows, one per Track, showing visible ranges as bars.
    - Side panel listing annotations for the current frame: task type, instruction, complexity, confidence. Buttons: approve, reject, edit.
    - Edit mode: drag polygon points, draw a new polygon or box, change task type, edit instruction text. Human edits set `source=human`.
+   - Filter overlay, timeline and side panel by department.
    - Flags shown in a separate panel with "convert to task" and "dismiss".
    - "Approve all" for the shot, with a confirmation dialog.
 4. **Export** — choose shots → generate brief.
@@ -195,7 +221,7 @@ UI rules: no external fonts or scripts; all dependencies installed from the pack
 
 ## 9. Export
 
-- **PDF brief per shot**: header (show, sequence, shot code, frame range, resolution, shot type), the effective scope text, then one section per ScopeItem with: the best keyframe rendered with overlays, frame ranges, complexity, and instruction. Then a "Not in scope — confirm" section listing Flags. Render server-side in the worker with ReportLab (BSD). WeasyPrint is not used: it needs Pango, which is LGPL.
+- **PDF brief per shot and department**: header (show, sequence, shot code, department, frame range, resolution, shot type), that department's effective scope text, then one section per ScopeItem with: the best keyframe rendered with overlays, frame ranges, complexity, and instruction. Then a "Not in scope — confirm" section listing Flags. Render server-side in the worker with ReportLab (BSD). WeasyPrint is not used: it needs Pango, which is LGPL.
 - **JSON export**: all approved annotations and tracks for the shot in the Pydantic schema.
 - **Annotated frames**: PNG keyframes with overlays burned in, zipped.
 
@@ -205,7 +231,9 @@ Only `approved` annotations appear in exports.
 
 All configuration comes from environment variables, loaded by one Pydantic `Settings` class in `packages/common/config.py`. Provide `.env.example` with every variable and a comment.
 
-Required variables: `PLATES_ROOT`, `DATA_ROOT`, `MODELS_ROOT`, `OCIO_CONFIG`, `DATABASE_URL`, `REDIS_URL`, `VLM_BACKEND`, `VLM_BASE_URL`, `VLM_MODEL`, `SEGMENTER_BACKEND`, `SEGMENTER_BASE_URL`, `GDINO_MODEL_PATH`, `GDINO_BOX_THRESHOLD`, `GDINO_TEXT_THRESHOLD`, `SAM2_CHECKPOINT_PATH`, `SAM2_CONFIG`, `DEPTH_BACKEND` (`none` | `moge` | `mock`), `MOGE_MODEL_PATH`, `MODEL_REPOS_ROOT`, `MAX_KEYFRAMES`, `CHROMA_THRESHOLD`.
+Required variables: `PLATES_ROOT`, `DATA_ROOT`, `MODELS_ROOT`, `OCIO_CONFIG`, `DATABASE_URL`, `REDIS_URL`, `VLM_BACKEND`, `VLM_BASE_URL`, `VLM_MODEL`, `SEGMENTER_BACKEND`, `SEGMENTER_BASE_URL`, `GDINO_MODEL_PATH`, `GDINO_BOX_THRESHOLD`, `GDINO_TEXT_THRESHOLD`, `SAM2_CHECKPOINT_PATH`, `SAM2_CONFIG`, `DEPTH_BACKEND` (`none` | `moge` | `mock`), `MOGE_MODEL_PATH`, `MODEL_REPOS_ROOT`, `MAX_KEYFRAMES`, `CHROMA_THRESHOLD`, `CAMERA_STATIC_THRESHOLD`, `KEYFRAME_VIEW_SHIFT`, `SCOPE_SOURCE` (`typed` | `mock` | `shotgrid`), `SHOTGRID_URL`, `SHOTGRID_SCRIPT_NAME`, `SHOTGRID_SCRIPT_KEY`.
+
+Values edited in the settings menu are stored in the database and override the environment defaults. `SHOTGRID_SCRIPT_KEY` is read only from the environment or a Kubernetes Secret and is never logged or returned by the API.
 
 ### Model defaults (confirm before mirroring weights)
 
@@ -248,7 +276,7 @@ The VLM weights (Qwen-VL and Gemma) are in the same local repository. vLLM serve
 - Image registry is a single value (`global.imageRegistry`) so the chart works with a private intranet registry.
 - Volumes: `PLATES_ROOT` (ReadOnlyMany), `MODELS_ROOT` (ReadOnlyMany), `DATA_ROOT` (ReadWriteMany). All given as existing PVC names in values.
 - `vlm` and `segmenter` have a `startupProbe` with a long timeout (model loading takes minutes) and a `readinessProbe` on `/readyz` or the vLLM health endpoint.
-- Include a `NetworkPolicy` that denies all egress outside the namespace except DNS.
+- Include a `NetworkPolicy` that denies all egress outside the namespace except DNS. If the tracker connection is confirmed, allow only that destination, and only from the `api` and `worker` pods.
 - `worker` replica count is a value; GPU service replica counts are values. No autoscaling in the first version.
 - `helm lint` and `helm template` must pass in CI.
 
@@ -263,14 +291,15 @@ Work on **one phase at a time, in order**. Do not start the next phase until the
 | Phase | Deliver | Acceptance criteria |
 |---|---|---|
 | 0. Scaffold | Repo layout, Makefile, Compose with mock profile, config, database models and first migration, health endpoints, CI lint + test | `make up-mock` starts everything; `make test` passes; `GET /healthz` returns 200 on api and segmenter |
-| 1. Ingest + viewer | Ingest task, proxy generation with OCIO, shot browser, frame viewer with scrubber | Ingest the PNG fixture and an EXR fixture; proxies appear; viewer scrubs with correct frame numbers |
-| 2. Scope | Scope editor, inheritance merge, scope parsing step against mock VLM, ScopeItem CRUD | Sample breakdown produces ScopeItems; merge precedence covered by unit tests |
-| 3. Pipeline (mock) | Steps 2 and 4 to 8 with mock backends, job progress in UI | One click runs the full pipeline on the fixture and produces proposed annotations, tracks, and flags |
+| 1. Scan, ingest + viewer | Sequence directory scan, ingest task, proxy generation with OCIO, shot browser, frame viewer with scrubber | Scanning a fixture sequence creates one shot per subfolder; PNG and EXR shots ingest; viewer scrubs with correct frame numbers |
+| 2. Departments + scope | Settings menu, department definitions, `ScopeSource` with typed and mock implementations, scope editor, inheritance merge, scope parsing against mock VLM, ScopeItem CRUD | With two departments enabled, mock tracker scope produces ScopeItems for each, with no text crossing departments; merge precedence covered by unit tests |
+| 2b. ShotGrid connector | Real `shotgrid` scope source and connection test. Starts only when the owner has said how the server reaches ShotGrid and supplied the field mapping; otherwise skip to 3 with the owner's confirmation | Scope for a test shot is read from the studio's ShotGrid site; no write requests are made |
+| 3. Pipeline (mock) | Steps 2 and 4 to 8 with mock backends, camera-motion keyframes, sequence batch run, job progress in UI | One click runs the full pipeline on the fixture sequence and produces proposed annotations, tracks, and flags; keyframe tests cover a static and a moving camera |
 | 4. Review UI | Overlay, timeline tracks, approve/reject/edit, polygon editing, flags panel | A user can correct a polygon, change an instruction, approve a shot; all edits persist after reload |
 | 5. Export | PDF brief, JSON, annotated PNG zip | Exports contain only approved annotations; PDF renders with no network access |
 | 6. Real models | vLLM integration; real Grounding DINO + SAM 2.1 backend; threshold and prompt tuning; `make test-gpu`; then MoGe-3 depth as the last item | Pipeline runs end to end on a GPU with real weights, first with depth off and then with depth on; structured output validation failure rate is logged |
 | 7. Kubernetes + air-gap | Helm chart, NetworkPolicy, air-gap scripts and README | `helm lint` passes; install procedure documented step by step |
-| Later (do not build yet) | Nuke / Silhouette shape export, ShotGrid / ftrack / Kitsu push, LDAP or SSO login, bid-hours estimation | — |
+| Later (do not build yet) | Nuke / Silhouette shape export, writing back to ShotGrid, ftrack / Kitsu support, LDAP or SSO login, bid-hours estimation | — |
 
 Authentication in the first version: simple local users with two roles, `supervisor` (can approve and export) and `viewer`. Keep the auth layer behind one dependency so LDAP can replace it later.
 
@@ -286,7 +315,7 @@ Authentication in the first version: simple local users with two roles, `supervi
 8. **Type everything.** Python: full type hints, `mypy --strict` on `packages/common` and `services/api`. TypeScript: `strict: true`, no `any`.
 9. **Logging:** structured JSON logs with `shot_id` and `job_id` on every pipeline log line. Log every model call's duration.
 10. **Errors:** a failed pipeline step sets the Job to `failed` with a readable message shown in the UI. Never swallow exceptions.
-11. **Tests:** unit tests for geometry conversion, scope inheritance, frame-range detection, keyframe selection, and schema validation. One end-to-end test that runs the full mock pipeline on the fixture sequence.
+11. **Tests:** unit tests for geometry conversion, scope inheritance, directory scan, frame-range detection, camera-motion detection, keyframe selection, and schema validation. One end-to-end test that runs the full mock pipeline on the fixture sequence.
 12. **Style:** Python formatted and linted with `ruff`; front end with `eslint` + `prettier`. Write short functions with clear names. Add a docstring to every public function saying what it takes and returns.
 
 ## 14. Commands
@@ -324,5 +353,11 @@ Ask the user for these at the start of Phase 0 and record the answers in `docs/D
 | Private container registry address | To be supplied |
 | Root path of the local model repository (`MODEL_REPOS_ROOT`) holding Grounding DINO, SAM 2.1 Hiera Large, and MoGe-3 ViT-L | To be supplied; needed before Phase 6. Claude Code discovers checkpoint variants and versions by inspecting it |
 | Which VLM in the local repository to use first (exact Qwen-VL or Gemma variant and size) | Discover what is there by inspecting `MODEL_REPOS_ROOT`, list the options to the user, and ask |
+| Where ShotGrid is hosted and how the GPU server reaches it | Not reachable; mock tracker and typed scope only |
+| Which ShotGrid entity and field hold each department's scope, and the pipeline step names | Task description on the shot's task for that pipeline step |
+| Folder layout inside a shot folder | Plate files anywhere below the shot folder |
+| Departments needed first, and the task types of each | `roto_paint` in full; others with `note` and `other` |
+| What an annotation must show for departments other than roto and paint | A marked region on a keyframe plus an instruction taken from the scope |
+| Keyframe rule for a moving camera | The rule in section 6, step 4 |
 
 Settled (do not ask again): the VLM weights are in the same local repository as the other models. All models (Qwen-VL, Gemma, Grounding DINO, SAM 2.1 Hiera Large, MoGe-3 ViT-L) are approved by the user for use.
