@@ -2,12 +2,20 @@
 
 Rule: CLAUDE.md section 2, item 7. Checked on 2026-12-23 for the pinned versions.
 
+## Approved by the owner
+
+| Component | Licence | Scope of the approval |
+|---|---|---|
+| FFmpeg, FFprobe and related tools (Phase 1) | LGPL-2.1+, or GPL depending on how it is built | Use within the studio environment (2026-12-23). Run as separate programs |
+
+Prefer an LGPL build. Do not distribute the images outside the studio without reviewing this.
+MoGe-3 is approved too; see Models.
+
 ## Waiting for the owner's decision
 
 | # | Component | Licence | Why it is here | Alternative |
 |---|---|---|---|---|
 | 1 | Linux userland in the base images (Debian trixie for Python services; Alpine for web, PostgreSQL, Valkey) | Mostly GPL and LGPL, run as separate programs or as the C runtime | Every container image needs an operating system | None practical |
-| 2 | FFmpeg, LGPL build (Phase 1, not used yet) | LGPL-2.1+ | Read MOV and MP4 plates, run as a separate program | Accept image sequences only |
 | 3 | `libquadmath` and `libgfortran` inside the NumPy wheel (segmenter image) | LGPL-2.1+; GPL-3 with runtime exception | NumPy is required by the model code | Build NumPy from source without them |
 | 4 | `certifi` (via `httpx`, tests) and `pathspec` (via `mypy`, type check) | MPL-2.0 | Development tools only, not in any runtime image | Drop `mypy` and FastAPI's test client |
 | 5 | NVIDIA driver, container toolkit and CUDA libraries (Phase 6, not used yet) | NVIDIA proprietary | GPU inference with PyTorch and vLLM | None on NVIDIA GPUs |

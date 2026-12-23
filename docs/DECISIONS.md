@@ -2,6 +2,8 @@
 
 ## Owner decisions
 - Licence rule and the MoGe-3 exception: CLAUDE.md section 2, item 7 (2026-12-23).
+- FFmpeg, FFprobe and related tools are approved for use within the studio environment
+  (2026-12-23).
 - All model weights, including the VLM, are in one local repository on the inference system.
 
 - **Product workflow** (2026-12-23): a sequence directory is scanned and each subfolder is a shot;
