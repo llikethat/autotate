@@ -9,6 +9,10 @@
   scope is read from ShotGrid; departments are selected in settings; keyframes depend on camera and
   object motion. CLAUDE.md is updated to match. Owner's words cover the static-camera case only.
 
+- Annotation is confined to roto and paint. Other departments are listed in settings for future use
+  and produce nothing. Shadow removal and clean plates are paint work (2026-12-23). Task types
+  `paint_shadow` and `clean_plate` were added for them.
+
 ## Open items (CLAUDE.md section 15). All values below are ASSUMPTIONS until the owner answers
 | Item | Assumption |
 |---|---|
@@ -25,8 +29,6 @@
 | ShotGrid hosting and network path | Not reachable; mock and typed scope |
 | ShotGrid fields and pipeline step names | Task description per pipeline step |
 | Folder layout inside a shot | Plates anywhere below the shot folder |
-| Departments and their task types | `roto_paint` first |
-| Annotations for other departments | Marked region plus instruction from the scope |
 | Moving-camera keyframes | CLAUDE.md section 6, step 4 |
 
 ## Phase 0

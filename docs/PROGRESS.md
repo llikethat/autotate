@@ -13,13 +13,14 @@
 ## Phase 1: Scan, ingest + viewer — not started
 
 ## Code that no longer matches the spec (change it in the named phase)
-- `TaskType` is a fixed roto/paint enum; it becomes a per-department list (Phase 2).
-- No `Department` or `AppSetting`; no `department`, `camera_motion`, `tracker_id`, `source` or
+- `TaskType` lacks `paint_shadow` and `clean_plate` (Phase 2).
+- No `Department` or `AppSetting`; no `ScopeDoc.department`, `camera_motion`, `tracker_id`, `source` or
   `external_ref` columns (Phase 2 migration).
 - The new settings are not in `config.py` or `.env.example` (Phases 2 and 3).
 
 ## Questions to settle
-- Items added to CLAUDE.md section 15: ShotGrid access and fields, folder layout, departments,
+- Items added to CLAUDE.md section 15: ShotGrid access and fields, folder layout,
   moving-camera keyframes.
 - One polygon per annotation cannot describe holes or split shapes. Decide before Phase 3.
 - Local users and roles (CLAUDE.md section 12) are not assigned to a phase. Proposed: Phase 4.
+- Phase 6: test how well Grounding DINO and SAM 2.1 isolate soft shadows.
