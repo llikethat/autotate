@@ -142,11 +142,11 @@ Each step is one Celery task. Each task is idempotent and can be re-run alone. E
 1. **Ingest.** Input: the confirmed plate of one shot (a frame sequence or one video file). Read MOV and MP4 with FFmpeg and FFprobe, run as separate programs. Detect the frame range from filenames; video frames are numbered from `VIDEO_START_FRAME` (ASSUMPTION, default 1001). Missing frames are reported and the rest are ingested. Read with OpenImageIO (EXR, DPX, PNG, JPG, TIFF) or ffmpeg (MOV, MP4). Convert to display sRGB using OpenColorIO with the config at `OCIO_CONFIG` and the shot's `colorspace`. Write JPEG proxies (long edge 1920 px) and thumbnails (long edge 320 px) under `DATA_ROOT/{shot_id}/`. **Models only ever see these sRGB proxies, never raw linear or log data.**
 2. **Classify shot type.** First a deterministic check: convert sampled proxies to HSV and measure the fraction of pixels in a saturated green band and a saturated blue band. Above a threshold (configurable, start at 25%) → chroma candidate. Then ask the VLM to confirm using 3 frames. Save `shot_type`.
 3. **Fetch and parse scope.** Read the shot's scope text from the scope source (section 6a) and save it as a ScopeDoc. Build the effective scope text (section 5 inheritance). The shot's text may describe work for several departments. Send it to the VLM with 3 representative frames and the `shot_type`; the prompt tells it to pick out **only the roto and paint work**, including work implied by another request (for example a shadow to remove), and to ignore the rest. The VLM returns a JSON list of ScopeItems; an empty list is listed as "no roto and paint work found", and a shot with no scope text as "no scope found". For chroma shots the prompt must tell the VLM to think in terms of garbage mattes, core mattes, edge detail, markers on the screen, and objects crossing the screen edge. For non-chroma shots, full roto.
-4. **Select keyframes.** Keyframes are where detection runs and what the artist is shown; tracking still covers every frame. Cap at `MAX_KEYFRAMES` (default 12).
-   - **Camera motion.** Estimate the image shift between consecutive downscaled grayscale proxies (phase correlation, NumPy). The camera is `static` when the accumulated shift never exceeds `CAMERA_STATIC_THRESHOLD` (start 0.02 of frame width).
-   - **Static camera.** First, middle and last frame, plus local peaks of the mean absolute frame difference, which show objects moving.
-   - **Moving camera (ASSUMPTION, owner to confirm).** First, middle and last frame; a new keyframe each time the view has shifted more than `KEYFRAME_VIEW_SHIFT` (start 0.15 of frame width) since the previous one; plus peaks of the difference left after aligning frames by the estimated shift, which show objects moving.
-   - Phase correlation measures translation only. Zoom, rotation and parallax count as change, which adds keyframes rather than losing them.
+4. **Select keyframes.** Keyframes are where detection runs and what the artist is shown; tracking still covers every frame. Cap at `MAX_KEYFRAMES` (default 12). **Owner's rule (2026-12-27): a static camera with nothing new in the shot gets one keyframe, the first frame. More keyframes come only from a moving camera or from new objects.**
+   - **Camera motion.** Cut the downscaled grayscale proxies into tiles and estimate each textured tile's shift between consecutive frames (phase correlation, NumPy). The camera's shift is the one that more than half of those tiles share; otherwise it is zero. This keeps a large moving subject in front of a fixed background from counting as a camera move. The camera is `static` when the accumulated shift never exceeds `CAMERA_STATIC_THRESHOLD` (start 0.02 of frame width).
+   - **Static camera.** The first frame. Another keyframe when more than `KEYFRAME_NEW_CONTENT` (start 0.05) of the pixels in a band along the frame edges have changed since the last keyframe, which means something entered or left the frame (ASSUMPTION: new objects come in through the frame edge; one that appears in the middle of the frame is not noticed, and the user adds it by hand).
+   - **Moving camera.** The first frame, and a new keyframe each time the view has shifted more than `KEYFRAME_VIEW_SHIFT` (start 0.15 of frame width) since the previous one.
+   - Phase correlation measures translation only. A zoom or rotation without translation is not seen as a camera move.
 5. **Localize.** For every ScopeItem, call the segmenter's video endpoint with `target_phrase`, the proxy folder, and the keyframe list. Inside the segmenter:
    1. **Detect on keyframes.** Run Grounding DINO on each keyframe with the phrase. Grounding DINO expects lowercase text with each phrase ending in ` .` (space, full stop). Keep boxes above `GDINO_BOX_THRESHOLD` (start 0.30) and `GDINO_TEXT_THRESHOLD` (start 0.25). Apply non-maximum suppression (IoU 0.5). Drop boxes covering more than 90% of the frame.
    2. **Segment.** Give each kept box to the SAM 2.1 image predictor as a box prompt to get a mask.
@@ -253,7 +253,7 @@ Only `approved` annotations appear in exports.
 
 All configuration comes from environment variables, loaded by one Pydantic `Settings` class in `packages/common/config.py`. Provide `.env.example` with every variable and a comment.
 
-Required variables: `PLATES_ROOT`, `DATA_ROOT`, `MODELS_ROOT`, `OCIO_CONFIG`, `DATABASE_URL`, `REDIS_URL`, `VLM_BACKEND`, `VLM_BASE_URL`, `VLM_MODEL`, `SEGMENTER_BACKEND`, `SEGMENTER_BASE_URL`, `GDINO_MODEL_PATH`, `GDINO_BOX_THRESHOLD`, `GDINO_TEXT_THRESHOLD`, `SAM2_CHECKPOINT_PATH`, `SAM2_CONFIG`, `DEPTH_BACKEND` (`none` | `moge` | `mock`), `MOGE_MODEL_PATH`, `EXAMPLE_BACKEND` (`none` | `owlv2` | `mock`), `OWLV2_MODEL_PATH`, `OWLV2_THRESHOLD`, `MODEL_REPOS_ROOT`, `MAX_KEYFRAMES`, `CHROMA_THRESHOLD`, `CAMERA_STATIC_THRESHOLD`, `KEYFRAME_VIEW_SHIFT`, `PROMPTS_ROOT`, `UPLOADS_ROOT`, `VIDEO_START_FRAME`, `SCOPE_SOURCE` (`typed` | `mock`; `studio_api` later). `SCOPE_API_URL`, `SCOPE_API_KEY` and `SCOPE_FIELD` come with the later connector.
+Required variables: `PLATES_ROOT`, `DATA_ROOT`, `MODELS_ROOT`, `OCIO_CONFIG`, `DATABASE_URL`, `REDIS_URL`, `VLM_BACKEND`, `VLM_BASE_URL`, `VLM_MODEL`, `SEGMENTER_BACKEND`, `SEGMENTER_BASE_URL`, `GDINO_MODEL_PATH`, `GDINO_BOX_THRESHOLD`, `GDINO_TEXT_THRESHOLD`, `SAM2_CHECKPOINT_PATH`, `SAM2_CONFIG`, `SAM2_REPO_PATH` (the local checkout of the SAM 2 source code), `DEPTH_BACKEND` (`none` | `moge` | `mock`), `MOGE_MODEL_PATH`, `EXAMPLE_BACKEND` (`none` | `owlv2` | `mock`), `OWLV2_MODEL_PATH`, `OWLV2_THRESHOLD`, `MODEL_REPOS_ROOT`, `MAX_KEYFRAMES`, `CHROMA_THRESHOLD`, `CAMERA_STATIC_THRESHOLD`, `KEYFRAME_VIEW_SHIFT`, `KEYFRAME_NEW_CONTENT`, `PROMPTS_ROOT`, `UPLOADS_ROOT`, `VIDEO_START_FRAME`, `SCOPE_SOURCE` (`typed` | `mock`; `studio_api` later), `VLM_GPU_MEMORY_FRACTION`, `VLM_MAX_MODEL_LEN`. Compose also reads `MODEL_REPOS_HOST_DIR` and `VLM_MODEL_HOST_DIR`, the host folders mounted read-only into the `segmenter` and `vlm` containers. `SCOPE_API_URL`, `SCOPE_API_KEY` and `SCOPE_FIELD` come with the later connector.
 
 Values edited in the settings menu are stored in the database and override the environment defaults. API keys are read only from the environment or a Kubernetes Secret and are never logged or returned by the API.
 
@@ -309,7 +309,7 @@ Scripts to: (1) build all images and `docker save` them to tar files, (2) load a
 
 ## 12. Build phases
 
-Work on **one phase at a time, in order**. Do not start the next phase until the current one meets its acceptance criteria and the user confirms. Update `docs/PROGRESS.md` at the end of each session.
+Work on **one phase at a time, in order**. Do not start the next phase until the current one meets its acceptance criteria and the user confirms. (Owner's decision, 2026-12-24: Phases 4, 5 and 6 were built in one go, before Phases 0 to 3 were confirmed.) Update `docs/PROGRESS.md` at the end of each session.
 
 | Phase | Deliver | Acceptance criteria |
 |---|---|---|
@@ -347,10 +347,10 @@ Create these Makefile targets and keep this table accurate.
 | Command | Does |
 |---|---|
 | `make up-mock` | Start full stack with mock model backends (no GPU) |
-| `make up` | Start full stack with real model backends |
+| `make up` | Start full stack with real model backends. `GPU_PROFILE=single-gpu` (default) or `multi-gpu` |
 | `make down` | Stop the stack |
 | `make test` | All unit and mock end-to-end tests |
-| `make test-gpu` | Real-model tests; skipped without a GPU |
+| `make test-gpu` | Real-model tests, run inside the GPU segmenter image; skipped without a GPU |
 | `make lint` | ruff, mypy, eslint, prettier check |
 | `make migrate` | Apply database migrations |
 | `make types` | Regenerate TypeScript types from the OpenAPI document |
@@ -373,10 +373,10 @@ Ask the user for these at the start of Phase 0 and record the answers in `docs/D
 | How the breakdown is supplied (typed text, spreadsheet, PDF) | Typed or pasted text; spreadsheet import later |
 | Number of concurrent users and shots per day | Under 10 users, under 200 shots per day |
 | Private container registry address | To be supplied |
-| Root path of the local model repository (`MODEL_REPOS_ROOT`) holding Grounding DINO, SAM 2.1 Hiera Large, and MoGe-3 ViT-L | To be supplied; needed before Phase 6. Claude Code discovers checkpoint variants and versions by inspecting it |
-| Which VLM in the local repository to use first (exact Qwen-VL or Gemma variant and size) | Discover what is there by inspecting `MODEL_REPOS_ROOT`, list the options to the user, and ask |
+| Root path of the local model repository (`MODEL_REPOS_ROOT`) holding Grounding DINO, SAM 2.1 Hiera Large, and MoGe-3 ViT-L | On the development server (2026-12-24): `/srv/matchanim` holds Grounding DINO base, the SAM 2.1 Hiera Large checkpoint and the SAM 2 source code. The MoGe-3 weights are not there, so `DEPTH_BACKEND=moge` is not built. The studio system's path is still to be supplied |
+| Which VLM in the local repository to use first (exact Qwen-VL or Gemma variant and size) | Qwen3-VL-8B-Instruct, the default in section 10. On the development server it is in its own folder, outside the model repository, so Compose mounts it separately (`VLM_MODEL_HOST_DIR`) |
 | Folder layout inside a shot folder | Plate files anywhere below the shot folder |
-| Keyframe rule for a moving camera | The rule in section 6, step 4 |
-| OWLv2 in the local model repository | Not there yet; the owner adds it before Phase 6. Until then `EXAMPLE_BACKEND` is `none` or `mock` |
+| Keyframe rule | Settled by the owner on 2026-12-27: section 6, step 4 |
+| OWLv2 in the local model repository | Still not there on 2026-12-24, so `EXAMPLE_BACKEND=owlv2` is not built. `EXAMPLE_BACKEND` is `none` or `mock` |
 
 Settled (do not ask again): the VLM weights are in the same local repository as the other models. All models (Qwen-VL, Gemma, Grounding DINO, SAM 2.1 Hiera Large, MoGe-3 ViT-L, and OWLv2 since 2026-12-23) are approved by the user for use.

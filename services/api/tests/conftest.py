@@ -30,6 +30,9 @@ class FakeQueue:
         self.sent.append((shot_id, job_id))
         self.steps.append(from_step)
 
+    def export(self, shot_id: int, job_id: int) -> None:
+        self.sent.append((shot_id, job_id))
+
 
 @pytest.fixture
 def queue() -> FakeQueue:

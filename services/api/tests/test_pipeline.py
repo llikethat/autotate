@@ -123,7 +123,7 @@ def test_one_click_annotates_the_whole_sequence(
     for shot_id in shots.values():
         review = stack.client.get(f"/shots/{shot_id}/review").json()
         keyframes = review["keyframes"]
-        assert {1001, 1016} <= set(keyframes) and len(keyframes) <= 12
+        assert keyframes[0] == 1001 and len(keyframes) <= 12
         annotations = review["annotations"]
         assert {a["task_type"] for a in annotations} == {"roto", "paint_marker"}
         assert len(annotations) == 2 * len(keyframes)

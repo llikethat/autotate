@@ -8,7 +8,7 @@ from numpy.typing import NDArray
 from PIL import Image
 
 from autotate_segmenter.interfaces import Box
-from common.geometry import bbox_to_pixels
+from common.geometry import BBox, bbox_to_pixels
 from common.rle import Mask
 
 
@@ -32,6 +32,20 @@ class MockDetector:
         return [Box((x0, y0, x0 + width, y0 + height), score)]
 
 
+class MockExampleDetector:
+    """The same box on every image: the example's own box, moved by a hash of it."""
+
+    def detect(self, image_path: Path, example_path: Path, example_bbox: BBox) -> list[Box]:
+        """Take an image and an example region; return one box that depends only on the region."""
+        _image_size(image_path)
+        x0, y0, x1, y1 = example_bbox
+        width, height = max(x1 - x0, 0.05), max(y1 - y0, 0.05)
+        digest = hashlib.sha256(repr([round(v, 4) for v in example_bbox]).encode()).digest()
+        left = digest[0] / 255 * (1 - width)
+        top = digest[1] / 255 * (1 - height)
+        return [Box((left, top, left + width, top + height), 0.5 + digest[2] / 255 * 0.45)]
+
+
 class MockSegmenter:
     """Turns each box into an ellipse or a rectangle; propagation repeats the mask."""
 
@@ -53,10 +67,13 @@ class MockSegmenter:
         return masks
 
     def propagate(
-        self, frame_paths: dict[int, Path], seed_frame: int, seed: Mask
-    ) -> dict[int, Mask]:
-        """Take frames and a seed mask; return the same mask on every frame."""
-        return {frame: seed for frame in sorted(frame_paths)}
+        self, frame_paths: dict[int, Path], seed_frame: int, seeds: list[Mask]
+    ) -> list[dict[int, Mask]]:
+        """Take frames and seed masks; return each mask unchanged on every frame."""
+        return [{frame: seed for frame in sorted(frame_paths)} for seed in seeds]
+
+    def release(self) -> None:
+        """Nothing is loaded, so there is nothing to free."""
 
 
 class MockDepth:

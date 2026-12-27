@@ -28,7 +28,12 @@ def test_migration_matches_models_and_reverses(
     engine.dispose()
 
 
-TABLE_NAMES = {"ScopeDoc": "scope_doc", "ScopeItem": "scope_item", "AppSetting": "app_setting"}
+TABLE_NAMES = {
+    "ScopeDoc": "scope_doc",
+    "ScopeItem": "scope_item",
+    "AppSetting": "app_setting",
+    "ReferenceRegion": "reference_region",
+}
 
 
 @pytest.mark.parametrize(
@@ -44,6 +49,8 @@ TABLE_NAMES = {"ScopeDoc": "scope_doc", "ScopeItem": "scope_item", "AppSetting":
         "Flag",
         "Job",
         "AppSetting",
+        "Reference",
+        "ReferenceRegion",
     ],
 )
 def test_table_columns_match_schema_fields(name: str) -> None:

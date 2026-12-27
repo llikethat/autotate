@@ -129,6 +129,33 @@ class ScopeItem(Base):
     description: Mapped[str] = mapped_column(Text)
     priority: Mapped[int]
     source_level: Mapped[s.ScopeLevel] = mapped_column(_enum(s.ScopeLevel))
+    reference_region_id: Mapped[int | None] = mapped_column(_fk("reference_region.id"), index=True)
+
+
+class Reference(Base):
+    """`owner_id` points at a sequence or a shot according to `level`, so it has no FK."""
+
+    __tablename__ = "reference"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    level: Mapped[s.ReferenceLevel] = mapped_column(_enum(s.ReferenceLevel))
+    owner_id: Mapped[int] = mapped_column(index=True)
+    image_path: Mapped[str] = mapped_column(Text)
+    width: Mapped[int]
+    height: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ReferenceRegion(Base):
+    __tablename__ = "reference_region"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    reference_id: Mapped[int] = mapped_column(_fk("reference.id"), index=True)
+    task_type: Mapped[s.TaskType] = mapped_column(_enum(s.TaskType))
+    polygon: Mapped[list[Any]] = mapped_column(JSON)
+    bbox: Mapped[list[Any]] = mapped_column(JSON)
+    note: Mapped[str] = mapped_column(Text)
+    target_phrase: Mapped[str] = mapped_column(String(128))
 
 
 class Track(Base):

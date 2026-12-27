@@ -71,6 +71,7 @@ They stay unless one causes a technical problem.
 | vitest | Web tests |
 | openapi-typescript | Generates web types from OpenAPI |
 | typescript-eslint, eslint-plugin-react-hooks | TypeScript and React lint rules |
+| reportlab 5.2.0 (worker; brings charset-normalizer) | Renders the PDF brief, named in CLAUDE.md section 9 |
 
 ## Workflow revision (spec only, no code yet)
 - **No ShotGrid client of our own.** The app calls the studio's in-house API instead.
@@ -119,3 +120,97 @@ They stay unless one causes a technical problem.
 - **Depth maps: a larger value is farther.** The real MoGe wrapper must follow this (Phase 6).
 - **Outlines are shown read-only on keyframes already,** so a run can be checked. Editing and
   approval are Phase 4.
+
+## Phase 5
+- **One export job per shot** (`autotate.export`, job kind `export`). It writes `brief.pdf`,
+  `annotations.json` and `frames.zip` under `DATA_ROOT/{shot_id}/export/`.
+- **An export first removes the shot's earlier export,** so the files never show work that is no
+  longer approved. A shot with nothing approved fails with "nothing is approved yet".
+- **The PDF uses Helvetica only,** which every PDF reader has, so no font is embedded or fetched.
+  Text outside Western European characters (for example Japanese) prints as black squares.
+  Fixing that needs a font file bundled in the worker image.
+- **A brief section shows only its own task's outlines** on its keyframe. The zip frames show
+  every approved outline of the frame.
+- **Frame ranges in the brief (ASSUMPTION)** come from the tracks of the task's approved
+  annotations, not from every track of the task, so a rejected object adds no range. An
+  annotation without a track counts as its own frame.
+- **Complexity of a section (ASSUMPTION)** is the highest among its approved annotations, with
+  all their reasons. Each different instruction text is printed once.
+- **The zip holds every frame with an approved annotation,** including frames a supervisor drew
+  on that are not keyframes. PNGs have the proxy's size.
+- **Task colours for Python** are in `common/task_colors.py`. A test compares them with the web
+  app's `taskColors.ts`.
+- **`GET /exports`** returns, for every shot, the approved count, latest export job and files in
+  one call. The Export page polls it. It is not named in CLAUDE.md.
+- **A shot with nothing approved cannot be ticked** on the Export page. The server still checks.
+- **The PDF test reads page text with `zlib` and `base64`** from the standard library, so the
+  real compressed file is tested and no PDF reader is added.
+- **`reportlab` has no type hints,** so its imports carry `# type: ignore[import-untyped]`.
+
+## Phase 4
+- **Owner's decision (2026-12-24):** build Phases 4, 5 and 6 in one go, before confirming 0 to 3.
+- **An edit makes an annotation `human`** and clears its `mask_path`, because the saved mask no
+  longer matches the corrected outline. Approving or rejecting alone does not change `source`.
+- **A hand-drawn region** is `proposed`, confidence 1.0, complexity `medium`, with no track.
+- **Shot status follows the annotations:** `approved` when none is proposed and at least one is
+  approved; back to `needs_review` when a new proposal appears.
+- **"Convert to task" (ASSUMPTION)** asks for a task type and a 1 to 5 word phrase, then makes a
+  ScopeItem and a proposed human annotation shaped like the flag's box, and deletes the flag.
+- **Confirmation dialogs are the browser's own** (`window.confirm`).
+- **Reference pictures (ASSUMPTION):** JPEG, PNG or TIFF up to 16 MiB, taken as display-referred
+  and stored as a JPEG with a 1920 px long edge. EXR references are not read.
+- **The API names a new region by calling the VLM itself,** so the phrase appears at once. It is
+  one HTTP call; no GPU code is in the API. A typed phrase skips the call.
+- **Deleting a region deletes the tasks made from it.** Their annotations stay, without a task.
+- **Reference tasks are synchronised in the scope step** and after "Find roto and paint work".
+- **The outline editor** moves points and adds pieces. It cannot insert or delete a single point.
+- Added dependency: `pillow` in the API (reference pictures and the marked image for the VLM).
+
+## Phase 6
+- **Models found on the development server (2026-12-24).** Nothing was downloaded.
+  | Model | Path | Version | Licence |
+  |---|---|---|---|
+  | Grounding DINO base (Swin-B), Transformers format | `/srv/matchanim/weights/grounding-dino-base` (`model.safetensors`) | not recorded in the folder | Apache 2.0 |
+  | SAM 2.1 Hiera Large | `/srv/matchanim/weights/sam2/sam2.1_hiera_large.pt`, config `configs/sam2.1/sam2.1_hiera_l.yaml` | source at `/srv/matchanim/repos/sam2`, commit `2b90b9f` | Apache 2.0 |
+  | Qwen3-VL-8B-Instruct | `/home/burny/models/qwen/Qwen3-VL-8B-Instruct` | config written by Transformers 4.57.0.dev0 | Apache 2.0 |
+  MoGe-3 and OWLv2 weights are not on the system, so `moge` and `owlv2` are refused at startup.
+- **SAM 2 is imported through `sys.path`** from `SAM2_REPO_PATH` (a new setting), not installed:
+  an editable install would write into the read-only repository. Its optional compiled
+  post-processing is absent; SAM 2 warns and continues.
+- **Grounding DINO runs through the `transformers` library,** because the local copy is in that
+  format. The library comes from the package index; the weights and config are local only.
+- **Versions:** Python 3.11, PyTorch 2.8.0 with CUDA 12.8 (the RTX Pro 6000 Blackwell needs it),
+  torchvision 0.23.0, transformers 5.13.0, in a `segmenter-gpu` dependency group of the same
+  lock. The same versions were run on this GPU outside Docker.
+- **One set of SAM 2.1 weights** serves the image and the video predictor.
+- **Tracking state is kept for one video request** and reused between objects, then freed.
+- **Measured (segmenter only, outside Docker):** load and warm-up 11 s; 1.9 GB of GPU memory when
+  idle; tracking one object through 351 frames of 1152 x 1920 proxies took 50 s and peaked at
+  3.3 GB. The VLM's memory use is NOT measured yet.
+- **vLLM v0.35.0.** Its documentation gives `response_format={"type": "json_schema", ...}` for
+  schema-constrained output; `guided_json` was removed in v0.12.0. Not yet run here.
+- **The VLM weights are outside the model repository on this server,** so Compose mounts them
+  separately (`VLM_MODEL_HOST_DIR`). vLLM runs as the image's own user.
+- **`make up` and `make up-mock` set the backends themselves** and remove the other kind of
+  segmenter first, because both answer to the name `segmenter`.
+- **A VLM answer that fails validation twice** is saved under `DATA_ROOT/vlm_failures/`.
+- Added dependencies: `openai` (named in CLAUDE.md), `torch`, `torchvision`, `transformers`,
+  `hydra-core`, `iopath`, `tqdm` (SAM 2 and Grounding DINO need them).
+- **Measured in Docker, single-gpu profile, 48 GB card (2026-12-27):** 34.7 GB in use with vLLM
+  (fraction 0.6) and the segmenter idle, 35.4 GB after a run. The full pipeline on a 351-frame
+  shot with 6 tasks and 12 keyframes took 499 s. No VLM answer failed validation twice.
+- **Docker stores images under containerd's root,** not Docker's `data-root`. On the
+  development server both were moved to `/srv`; the images need about 40 GB.
+- **`make up` and `make up-mock` restart `web` last:** nginx resolves the API's address once.
+- **The GPU image installs with `uv sync`,** because `uv export` drops the PyTorch index.
+
+
+- **Keyframes (owner's rule, 2026-12-27):** one keyframe for a static camera with nothing new;
+  more only for a moving camera or new objects. The first, middle and last frame and the
+  motion peaks are no longer forced. "New object" is measured as change in a band along the
+  frame edges (`KEYFRAME_NEW_CONTENT`); this is an ASSUMPTION.
+- **Camera motion is voted by tiles.** The whole-frame estimate called a locked-off shot of a
+  walking person "moving", because the person filled much of the frame.
+- **Speed (2026-12-27).** The segmenter follows all new objects of a keyframe in one pass,
+  keeps a shot's frames loaded until another shot arrives, and the worker asks once per
+  distinct target. The 351-frame test shot went from 492 s to 335 s with 12 keyframes.

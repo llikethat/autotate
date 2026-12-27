@@ -4,9 +4,17 @@ Stored geometry is normalized 0.0-1.0, origin top-left, x right, y down, relativ
 full plate resolution. Convert only at the edges, and only with these functions.
 """
 
+from collections.abc import Iterable
+
 Point = tuple[float, float]
 BBox = tuple[float, float, float, float]
 """(x_min, y_min, x_max, y_max)."""
+
+
+def bounding_box(points: Iterable[Point]) -> BBox:
+    """Take points; return the smallest box that holds them all."""
+    xs, ys = zip(*points, strict=True)
+    return (min(xs), min(ys), max(xs), max(ys))
 
 
 def _check_size(width: int, height: int) -> None:

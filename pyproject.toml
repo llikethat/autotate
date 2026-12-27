@@ -16,9 +16,12 @@ api = [
     "alembic==1.20.1",
     "pg8000==1.31.8",
     "celery[redis]==5.7.0",
+    "pillow==13.0.0",
+    "openai==3.76.1",
 ]
 worker = [
     { include-group = "common" },
+    "openai==3.76.1",
     "celery[redis]==5.7.0",
     "sqlalchemy==2.1.10",
     "pg8000==1.31.8",
@@ -26,6 +29,7 @@ worker = [
     "pillow==13.0.0",
     "openimageio==3.2.3.0",
     "opencolorio==2.6.0",
+    "reportlab==5.2.0",
 ]
 segmenter = [
     { include-group = "common" },
@@ -33,6 +37,17 @@ segmenter = [
     "uvicorn==0.58.0",
     "numpy==2.4.6",
     "pillow==13.0.0",
+]
+# The real models. Not part of `dev`: PyTorch with CUDA is several gigabytes.
+segmenter-gpu = [
+    { include-group = "segmenter" },
+    "torch==2.8.0",
+    "torchvision==0.23.0",
+    "transformers==5.13.0",
+    "hydra-core==1.3.3",
+    "iopath==0.1.10",
+    "tqdm==4.67.1",
+    "pytest==9.2.0",
 ]
 dev = [
     { include-group = "api" },
@@ -46,6 +61,15 @@ dev = [
 
 [tool.uv]
 package = false
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
 
 [tool.pytest.ini_options]
 pythonpath = ["packages", "services/api", "services/worker", "services/segmenter"]
@@ -80,9 +104,9 @@ explicit_package_bases = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["celery.*", "OpenImageIO", "PyOpenColorIO"]
+module = ["celery.*", "OpenImageIO", "PyOpenColorIO", "torch", "transformers", "sam2.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = ["autotate_worker.app"]
+module = ["autotate_worker.app", "autotate_segmenter.real"]
 disallow_untyped_decorators = false

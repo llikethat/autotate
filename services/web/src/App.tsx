@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { api, type ShowNode } from './api/client';
 import { AddShots } from './AddShots';
+import { Export } from './Export';
+import { SequenceReview } from './SequenceReview';
 import { Settings } from './Settings';
 import { ShotTree } from './ShotTree';
 import { Viewer } from './Viewer';
@@ -12,6 +14,8 @@ export function App() {
   const [shows, setShows] = useState<ShowNode[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [settings, setSettings] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [sequence, setSequence] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -40,12 +44,31 @@ export function App() {
             type="button"
             onClick={() => {
               setSelected(null);
+              setSequence(null);
               setSettings(false);
+              setExporting(false);
             }}
           >
             Add shots
           </button>
-          <button type="button" onClick={() => setSettings(true)}>
+          <button
+            type="button"
+            title="Make the brief, JSON and annotated frames of approved shots"
+            onClick={() => {
+              setExporting(true);
+              setSequence(null);
+              setSettings(false);
+            }}
+          >
+            Export
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSettings(true);
+              setExporting(false);
+            }}
+          >
             Settings
           </button>
         </div>
@@ -53,10 +76,17 @@ export function App() {
         {notice && <p role="status">{notice}</p>}
         <ShotTree
           shows={shows}
-          selected={settings ? null : selected}
+          selected={settings || exporting || sequence !== null ? null : selected}
           onSelect={(id) => {
             setSelected(id);
+            setSequence(null);
             setSettings(false);
+            setExporting(false);
+          }}
+          onReviewSequence={(id) => {
+            setSequence(id);
+            setSettings(false);
+            setExporting(false);
           }}
           onRunSequence={(id) => {
             api
@@ -76,6 +106,20 @@ export function App() {
       <div className="content">
         {settings ? (
           <Settings />
+        ) : exporting ? (
+          <Export shows={shows} />
+        ) : sequence !== null ? (
+          <SequenceReview
+            key={sequence}
+            sequenceId={sequence}
+            code={
+              shows.flatMap((show) => show.sequences).find((s) => s.id === sequence)?.code ?? ''
+            }
+            onOpen={(id) => {
+              setSelected(id);
+              setSequence(null);
+            }}
+          />
         ) : selected === null ? (
           <AddShots onImported={refresh} />
         ) : (

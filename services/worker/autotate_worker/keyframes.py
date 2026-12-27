@@ -1,9 +1,13 @@
 """Camera motion and keyframe selection (CLAUDE.md section 6, step 4). NumPy only.
 
+The camera's shift is the shift most tiles of the frame agree on, so a large moving subject
+in front of a fixed background does not count as a camera move.
+
 Works on small greyscale frames. Shifts are in pixels of those frames; thresholds are
 fractions of the frame width.
 """
 
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,9 +20,14 @@ from common.schemas import CameraMotion
 Gray = NDArray[np.float32]
 """Shape (frames, height, width), values 0 to 1."""
 ANALYSIS_WIDTH = 160
-PEAK_SIGMAS = 1.0
-MIN_PEAK = 0.002
-"""A difference peak below this mean pixel change is noise, not motion."""
+TILES = 4
+"""The frame is cut into this many tiles each way to tell the camera from moving objects."""
+MIN_TEXTURE = 0.02
+"""A tile whose values spread less than this is flat (a clean screen) and says nothing."""
+EDGE_BAND = 0.08
+"""Width of the band along the frame edges that is watched for things entering."""
+PIXEL_CHANGE = 0.1
+"""A pixel that differs by more than this from the last keyframe has changed."""
 
 
 @dataclass(frozen=True)
@@ -57,28 +66,35 @@ def phase_shift(a: NDArray[np.float32], b: NDArray[np.float32]) -> tuple[int, in
     return dy, dx
 
 
-def _difference(a: NDArray[np.float32], b: NDArray[np.float32], shift: tuple[int, int]) -> float:
-    """Mean absolute difference of two frames where they overlap after aligning `b`."""
-    dy, dx = shift
-    aligned = np.roll(b, shift, axis=(0, 1))
+def camera_shift(a: NDArray[np.float32], b: NDArray[np.float32]) -> tuple[int, int]:
+    """Take two frames; return the (dy, dx) shift that over half the textured tiles share.
+
+    Objects that move on their own disagree with each other, while everything fixed in the
+    scene moves together. Falls back to the whole frame when no tile has texture.
+    """
     height, width = a.shape
-    rows = slice(max(dy, 0), height + min(dy, 0))
-    cols = slice(max(dx, 0), width + min(dx, 0))
-    if a[rows, cols].size == 0:
-        return 1.0
-    return float(np.mean(np.abs(a[rows, cols] - aligned[rows, cols])))
+    votes: Counter[tuple[int, int]] = Counter()
+    for row in range(TILES):
+        for column in range(TILES):
+            rows = slice(row * height // TILES, (row + 1) * height // TILES)
+            columns = slice(column * width // TILES, (column + 1) * width // TILES)
+            if float(a[rows, columns].std()) > MIN_TEXTURE:
+                votes[phase_shift(a[rows, columns], b[rows, columns])] += 1
+    if not votes:
+        return phase_shift(a, b)
+    # A camera move shifts everything fixed in the scene, so it needs more than half the
+    # tiles behind it. Anything less is objects moving.
+    shift, agreeing = votes.most_common(1)[0]
+    return shift if 2 * agreeing > votes.total() else (0, 0)
 
 
-def _peaks(values: NDArray[np.float64]) -> list[tuple[float, int]]:
-    """Take one value per frame; return (value, index) of its clear local maxima."""
-    if len(values) < 3:
-        return []
-    floor = max(MIN_PEAK, float(values.mean() + PEAK_SIGMAS * values.std()))
-    return [
-        (float(values[i]), i)
-        for i in range(1, len(values) - 1)
-        if values[i] > floor and values[i] >= values[i - 1] and values[i] > values[i + 1]
-    ]
+def edge_change(a: NDArray[np.float32], b: NDArray[np.float32]) -> float:
+    """Take two frames; return the fraction of the edge band's pixels that changed."""
+    height, width = a.shape
+    band = np.ones((height, width), dtype=bool)
+    y, x = max(1, round(height * EDGE_BAND)), max(1, round(width * EDGE_BAND))
+    band[y : height - y, x : width - x] = False
+    return float((np.abs(a - b)[band] > PIXEL_CHANGE).mean())
 
 
 def _spread(indexes: list[int], count: int) -> list[int]:
@@ -95,42 +111,32 @@ def select_keyframes(
     max_keyframes: int,
     static_threshold: float,
     view_shift: float,
+    new_content: float,
 ) -> KeyframeResult:
     """Take small grey frames with their frame numbers; return camera motion and keyframes.
 
-    Always keeps the first, middle and last frame. A moving camera then gets a keyframe each
-    time the view has shifted by `view_shift`. Remaining places go to the strongest peaks of
-    frame-to-frame change, which show objects moving.
+    The first frame is always a keyframe, and for a static camera with nothing new it is the
+    only one. A static camera gets another keyframe when more than `new_content` of the edge
+    band has changed since the last keyframe: something entered or left the frame. A moving
+    camera gets one each time the view has shifted by `view_shift` since the last keyframe.
     """
     count, width = len(frame_numbers), gray.shape[2]
     if count == 0:
         raise ValueError("no frames to select keyframes from")
-    shifts = [phase_shift(gray[i - 1], gray[i]) for i in range(1, count)]
+    shifts = [camera_shift(gray[i - 1], gray[i]) for i in range(1, count)]
     path = np.cumsum(np.array([(0, 0), *shifts], dtype=np.float64), axis=0) / width
     moving = bool(np.hypot(path[:, 0], path[:, 1]).max() > static_threshold)
 
-    by_view: list[int] = []
-    if moving:
-        last = 0
-        for i in range(1, count):
-            if float(np.hypot(*(path[i] - path[last]))) > view_shift:
-                by_view.append(i)
-                last = i
-    still = (0, 0)
-    change = np.array(
-        [0.0]
-        + [
-            _difference(gray[i - 1], gray[i], shifts[i - 1] if moving else still)
-            for i in range(1, count)
-        ]
-    )
-    chosen = list(dict.fromkeys([0, count // 2, count - 1]))
-    room = max(0, max_keyframes - len(chosen))
-    chosen += _spread([i for i in by_view if i not in chosen], room)
-    for _, index in sorted(_peaks(change), reverse=True):
-        if len(chosen) >= max_keyframes:
-            break
-        if index not in chosen:
-            chosen.append(index)
+    later: list[int] = []
+    last = 0
+    for i in range(1, count):
+        if moving:
+            new = float(np.hypot(*(path[i] - path[last]))) > view_shift
+        else:
+            new = edge_change(gray[last], gray[i]) > new_content
+        if new:
+            later.append(i)
+            last = i
+    chosen = [0, *_spread(later, max(0, max_keyframes - 1))]
     motion = CameraMotion.MOVING if moving else CameraMotion.STATIC
     return KeyframeResult(motion, sorted(frame_numbers[i] for i in chosen))

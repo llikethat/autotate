@@ -1,4 +1,4 @@
-"""Model interfaces (CLAUDE.md section 6). Real implementations arrive in Phase 6."""
+"""Model interfaces (CLAUDE.md section 6). Each has a mock and a real implementation."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,15 +24,29 @@ class Detector(Protocol):
         ...
 
 
+class ExampleDetector(Protocol):
+    def detect(self, image_path: Path, example_path: Path, example_bbox: BBox) -> list[Box]:
+        """Take an image and a region of an example image; return boxes that look like it."""
+        ...
+
+
 class Segmenter(Protocol):
     def segment(self, image_path: Path, boxes: list[Box]) -> list[Mask]:
         """Take an image and boxes; return one mask per box."""
         ...
 
     def propagate(
-        self, frame_paths: dict[int, Path], seed_frame: int, seed: Mask
-    ) -> dict[int, Mask]:
-        """Take frames by number and a mask on one frame; return the mask on every frame."""
+        self, frame_paths: dict[int, Path], seed_frame: int, seeds: list[Mask]
+    ) -> list[dict[int, Mask]]:
+        """Take frames by number and the masks of several objects on one frame.
+
+        Returns, per object and in the same order, its mask on every frame. The objects are
+        followed in one pass, which costs little more than following one.
+        """
+        ...
+
+    def release(self) -> None:
+        """Free what tracking a shot loaded."""
         ...
 
 

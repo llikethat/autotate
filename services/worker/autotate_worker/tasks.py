@@ -8,6 +8,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from autotate_api import db, models
+from autotate_worker.export import export_shot
 from autotate_worker.ingest import IngestRequest, ingest_plate
 from autotate_worker.pipeline import Context, run_steps
 from autotate_worker.scope import parse_scope
@@ -135,7 +136,7 @@ def run_pipeline(
             shot=shot,
             job=job,
             settings=settings,
-            vlm=make_vlm(settings.vlm_backend),
+            vlm=make_vlm(settings),
             segmenter=segmenter or HttpSegmenter(settings.segmenter_base_url),
         )
         try:
@@ -152,3 +153,33 @@ def run_pipeline(
         session.commit()
         duration = round((time.monotonic() - start) * 1000)
         logger.info("pipeline done", extra=log | {"duration_ms": duration})
+
+
+def run_export(shot_id: int, job_id: int, settings: Settings | None = None) -> None:
+    """Write one shot's brief, JSON and annotated frames, and record the outcome on the job.
+
+    Only approved annotations are exported. A shot with none fails with a readable message.
+    """
+    settings = settings or get_settings()
+    log = {"shot_id": shot_id, "job_id": job_id}
+    with db.new_session() as session:
+        shot = session.get(models.Shot, shot_id)
+        job = session.get(models.Job, job_id)
+        if shot is None or job is None:
+            logger.error("export asked for a shot or job that does not exist", extra=log)
+            return
+        job.state, job.progress, job.error = JobState.RUNNING, 0.0, None
+        session.commit()
+        start = time.monotonic()
+        try:
+            count = export_shot(session, shot, settings.data_root, ProgressWriter(session, job))
+        except Exception as error:
+            session.rollback()
+            job.state, job.error = JobState.FAILED, str(error) or type(error).__name__
+            session.commit()
+            logger.exception("export failed", extra=log)
+            raise
+        job.state, job.progress = JobState.SUCCEEDED, 1.0
+        session.commit()
+        duration = round((time.monotonic() - start) * 1000)
+        logger.info("exported %d annotations", count, extra=log | {"duration_ms": duration})

@@ -196,6 +196,8 @@ class ScopeItem(ScopeItemFields):
     id: int
     shot_id: int
     source_level: ScopeLevel
+    reference_region_id: int | None = None
+    """Set when the task comes from a region outlined on a reference image."""
 
 
 class Track(Schema):
@@ -241,6 +243,59 @@ class Flag(Schema):
     frame: int
     bbox: BBox
     note: str
+
+
+class ExportFile(StrEnum):
+    """The files of one shot's export, under `DATA_ROOT/{shot_id}/export/`."""
+
+    BRIEF = "brief.pdf"
+    ANNOTATIONS = "annotations.json"
+    FRAMES = "frames.zip"
+
+
+class ShotExport(BaseModel):
+    """The JSON export of one shot (CLAUDE.md section 9): approved work only."""
+
+    shot: Shot
+    annotations: list[Annotation]
+    """Only annotations with status `approved`."""
+    tracks: list[Track]
+    """The tracks those annotations belong to."""
+
+
+class ReferenceLevel(StrEnum):
+    SEQUENCE = "sequence"
+    SHOT = "shot"
+
+
+class Reference(Schema):
+    """An example image a user supplies for a sequence or a shot (CLAUDE.md section 6b)."""
+
+    id: int
+    level: ReferenceLevel
+    owner_id: int
+    image_path: str
+    """A proxy-sized sRGB JPEG, relative to DATA_ROOT."""
+    width: int = Field(gt=0)
+    height: int = Field(gt=0)
+    created_at: datetime
+
+
+class ReferenceRegionFields(Schema):
+    """What a user states about one item outlined on a reference image."""
+
+    task_type: TaskType
+    polygon: list[PolygonPiece] = Field(min_length=1)
+    note: str
+    """What the artist must do."""
+
+
+class ReferenceRegion(ReferenceRegionFields):
+    id: int
+    reference_id: int
+    bbox: BBox
+    target_phrase: str
+    """1 to 5 words. Written by the VLM from the outlined region; a user can edit it."""
 
 
 class Job(Schema):

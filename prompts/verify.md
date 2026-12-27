@@ -7,6 +7,7 @@ Shot type: $shot_type
 Frame: $frame
 
 The attached image is that frame. Candidate regions are drawn as numbered outlines.
+$reference
 Candidates, with facts measured from the image:
 $candidates
 

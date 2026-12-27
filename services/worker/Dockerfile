@@ -2,7 +2,8 @@ FROM python:3.11.18-slim-trixie
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONPATH=/app
 # FFmpeg and FFprobe read MOV and MP4 plates. The minor series is pinned, so security updates
 # of the same series still install.
-RUN apt-get update \
+RUN sed -i "s|http://deb.debian.org|https://deb.debian.org|g" /etc/apt/sources.list.d/debian.sources \
+    && apt-get update \
     && apt-get install -y --no-install-recommends "ffmpeg=7:7.1*" \
     && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir uv==0.11.32

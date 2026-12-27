@@ -21,6 +21,10 @@ class JobQueue(Protocol):
         """Queue the annotation pipeline of one shot, starting at one step."""
         ...
 
+    def export(self, shot_id: int, job_id: int) -> None:
+        """Queue the export of one shot."""
+        ...
+
 
 class CeleryQueue:
     def __init__(self, url: str) -> None:
@@ -37,6 +41,10 @@ class CeleryQueue:
     def pipeline(self, shot_id: int, job_id: int, from_step: str) -> None:
         """Queue the annotation pipeline of one shot, starting at one step."""
         self._app.send_task("autotate.pipeline", args=[shot_id, job_id, from_step])
+
+    def export(self, shot_id: int, job_id: int) -> None:
+        """Queue the export of one shot."""
+        self._app.send_task("autotate.export", args=[shot_id, job_id])
 
 
 @lru_cache

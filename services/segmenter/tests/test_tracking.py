@@ -4,7 +4,7 @@ import numpy as np
 
 from autotate_segmenter.backends import Backends
 from autotate_segmenter.interfaces import Box
-from autotate_segmenter.tracking import filter_boxes, track_phrase
+from autotate_segmenter.tracking import filter_boxes, phrase_detector, track_phrase
 from common.rle import Mask
 
 FRAMES = {n: Path(f"{n}.jpg") for n in range(1001, 1011)}
@@ -33,12 +33,13 @@ class FakeSegmenter:
         return [box_mask(box) for box in boxes]
 
     def propagate(
-        self, frame_paths: dict[int, Path], seed_frame: int, seed: Mask
-    ) -> dict[int, Mask]:
+        self, frame_paths: dict[int, Path], seed_frame: int, seeds: list[Mask]
+    ) -> list[dict[int, Mask]]:
         """The second object does not exist before frame 1006."""
-        entered = seed[30, 60]
         empty = np.zeros(SIZE, dtype=bool)
-        return {n: empty if entered and n < 1006 else seed for n in frame_paths}
+        return [
+            {n: empty if seed[30, 60] and n < 1006 else seed for n in frame_paths} for seed in seeds
+        ]
 
 
 def test_full_frame_and_duplicate_boxes_are_dropped() -> None:
@@ -48,7 +49,9 @@ def test_full_frame_and_duplicate_boxes_are_dropped() -> None:
 
 def test_object_entering_later_becomes_a_second_track() -> None:
     models = Backends(FakeDetector(), FakeSegmenter(), None)
-    first, second = track_phrase(models, FRAMES, [1001, 1005, 1010], "thing")
+    first, second = track_phrase(
+        models, FRAMES, [1001, 1005, 1010], phrase_detector(models, "thing")
+    )
     assert [f.frame for f in first.frames] == list(range(1001, 1011))
     assert [f.frame for f in second.frames] == list(range(1006, 1011))
     assert second.frames[0].score == 0.8

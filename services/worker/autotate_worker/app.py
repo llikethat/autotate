@@ -1,9 +1,9 @@
-"""Celery application. Pipeline, ingest and export tasks are added in later phases."""
+"""Celery application: one task per kind of job."""
 
 from celery import Celery
 from celery.signals import setup_logging
 
-from autotate_worker.tasks import run_ingest, run_parse_scope, run_pipeline
+from autotate_worker.tasks import run_export, run_ingest, run_parse_scope, run_pipeline
 from common.config import get_settings
 from common.logging import configure_logging
 
@@ -43,3 +43,9 @@ def parse_scope(shot_id: int, job_id: int) -> None:
 def pipeline(shot_id: int, job_id: int, from_step: str = "classify") -> None:
     """Annotate one shot, from the given step to the end (section 6, steps 2 to 9)."""
     run_pipeline(shot_id, job_id, from_step)
+
+
+@app.task(name="autotate.export")
+def export(shot_id: int, job_id: int) -> None:
+    """Write the PDF brief, JSON and annotated frames of one shot (section 9)."""
+    run_export(shot_id, job_id)

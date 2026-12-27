@@ -36,9 +36,36 @@
       not sit on the object they name
 - [ ] Not measured: time and memory for long 4K shots
 
-## Code that no longer matches the spec (change it in the named phase)
-- Reference images, `ScopeItem.reference_region_id`, `EXAMPLE_BACKEND` and bulk approval (Phase 4).
-- The VLM client has no `openai` call, structured output or retry yet (Phase 6).
+## Phase 4: Review UI — done, waiting for the owner's confirmation
+- [x] Approve, reject and correct an annotation; draw a new region (polygon or box); drag points
+- [x] Timeline rows per track; flags panel with "convert to task" and "dismiss"
+- [x] "Approve all" for a shot, and for a sequence with an optional minimum confidence
+- [x] Sequence review list, least certain shot first
+- [x] Reference images: upload or pick a frame, outline regions, edit phrase and note; regions
+      become tasks of every shot they apply to; mock example detector, tested on and off
+- [ ] Checked in a headless browser only (open, edit, draw, cancel). Not used by a person yet
+- [ ] No way to add a point to, or remove one from, an existing outline; draw the piece again
+
+## Phase 5: Export — see the Phase 5 entries in DECISIONS.md
+- [x] PDF brief, JSON and annotated PNG zip per shot; only approved annotations
+- [x] Export page: choose shots, generate, download
+- [ ] PDF prints non-Latin text as squares (Helvetica only)
+- [ ] Not measured: export time and zip size for long shots at 1920 px proxies
+
+## Phase 6: Real models — code written; NOT yet run end to end in Docker
+- [x] Real segmenter backend: Grounding DINO (base) and SAM 2.1 Hiera Large, loaded from local
+      paths. Run on the development server's GPU outside Docker, on a 351-frame shot
+- [x] VLM client for an OpenAI-compatible server: JSON-schema output, one retry, raw answer saved
+      on failure, failure rate logged. Tested against a fake server only
+- [x] Compose profiles `single-gpu` and `multi-gpu`, `vlm` service (vLLM v0.35.0), GPU segmenter
+      image, `make up`, `make test-gpu`
+- [x] Ran end to end in Docker on 2026-12-27 (`make up`, single-gpu), depth off: scope parse and
+      the full pipeline on a 351-frame chroma shot succeeded; `make test-gpu` passes (3 tests)
+- [ ] Results need tuning. Right: the person, the carried shoe, the treadmill. Wrong: "tracking
+      markers" marked the shoe, the whole treadmill and a label; "shadow on floor" marked the
+      floor, not a shadow; one flag boxed the person; one track has no name
+- [ ] Not done: prompt and threshold tuning, the soft-shadow test, the run with depth on
+- [ ] Not built: OWLv2 example detector and MoGe-3 depth. Their weights are not on this system
 
 ## Questions to settle
 - Folder layout and the moving-camera keyframe rule (CLAUDE.md section 15).

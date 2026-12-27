@@ -408,6 +408,361 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/annotations/{annotation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit Annotation
+         * @description Approve, reject or correct one annotation. A correction makes it a human annotation.
+         */
+        patch: operations["edit_annotation_annotations__annotation_id__patch"];
+        trace?: never;
+    };
+    "/shots/{shot_id}/annotations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Annotation
+         * @description Save a region drawn by hand, as a proposed human annotation.
+         */
+        post: operations["add_annotation_shots__shot_id__annotations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shots/{shot_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Shot
+         * @description Approve every proposed annotation of one shot.
+         */
+        post: operations["approve_shot_shots__shot_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sequences/{sequence_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Sequence
+         * @description Approve the proposed annotations of a whole sequence, optionally above a confidence.
+         */
+        post: operations["approve_sequence_sequences__sequence_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sequences/{sequence_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sequence Review
+         * @description List a sequence's shots, the least certain first, so only doubtful shots need opening.
+         */
+        get: operations["sequence_review_sequences__sequence_id__review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/flags/{flag_id}/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Convert Flag
+         * @description Turn a flag into a task of the shot, with a proposed annotation where the flag was.
+         */
+        post: operations["convert_flag_flags__flag_id__convert_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/flags/{flag_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Dismiss Flag
+         * @description Dismiss a flag and return what it was.
+         */
+        delete: operations["dismiss_flag_flags__flag_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/references/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload Reference
+         * @description Save an uploaded picture (the raw request body) as a reference for a shot or its sequence.
+         *
+         *     ASSUMPTION: the picture is already display-referred (JPEG, PNG or TIFF), so no colour
+         *     conversion is applied.
+         */
+        put: operations["upload_reference_references_upload_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/references/from-frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reference From Frame
+         * @description Use one frame of an ingested shot as a reference for the shot or its sequence.
+         */
+        post: operations["reference_from_frame_references_from_frame_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shots/{shot_id}/references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shot References
+         * @description Return the references that apply to a shot: its own and those of its sequence.
+         */
+        get: operations["shot_references_shots__shot_id__references_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/references/{reference_id}/image.jpg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reference Image
+         * @description Serve a reference image.
+         */
+        get: operations["reference_image_references__reference_id__image_jpg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/references/{reference_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Reference
+         * @description Delete a reference, its regions and the tasks made from them.
+         */
+        delete: operations["delete_reference_references__reference_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/references/{reference_id}/regions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Region
+         * @description Save an outlined region. Without a phrase, the VLM names what the outline shows.
+         */
+        post: operations["add_region_references__reference_id__regions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reference-regions/{region_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit Region
+         * @description Change a region's outline, task type, note or phrase.
+         */
+        put: operations["edit_region_reference_regions__region_id__put"];
+        post?: never;
+        /**
+         * Delete Region
+         * @description Delete a region and the tasks made from it; return what it was.
+         */
+        delete: operations["delete_region_reference_regions__region_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shots/{shot_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export State
+         * @description Return a shot's latest export job and which export files exist.
+         */
+        get: operations["export_state_shots__shot_id__export_get"];
+        put?: never;
+        /**
+         * Export Shot
+         * @description Queue the export of one shot's approved annotations.
+         */
+        post: operations["export_shot_shots__shot_id__export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export States
+         * @description Return, for every shot, its approved count, latest export job and export files.
+         */
+        get: operations["export_states_exports_get"];
+        put?: never;
+        /**
+         * Export Shots
+         * @description Queue one export job per chosen shot. A shot that is busy is listed as skipped.
+         */
+        post: operations["export_shots_exports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shots/{shot_id}/export/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export File
+         * @description Download one export file. The download is named after the shot code.
+         */
+        get: operations["export_file_shots__shot_id__export__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -453,6 +808,20 @@ export interface components {
             depth_order?: number | null;
         };
         /**
+         * AnnotationEdit
+         * @description What a supervisor changes. Fields left out stay as they are.
+         */
+        AnnotationEdit: {
+            status?: components["schemas"]["AnnotationStatus"] | null;
+            task_type?: components["schemas"]["TaskType"] | null;
+            /** Label */
+            label?: string | null;
+            /** Instruction */
+            instruction?: string | null;
+            /** Polygon */
+            polygon?: components["schemas"]["PolygonPiece"][] | null;
+        };
+        /**
          * AnnotationSource
          * @enum {string}
          */
@@ -462,6 +831,11 @@ export interface components {
          * @enum {string}
          */
         AnnotationStatus: "proposed" | "approved" | "rejected";
+        /** Approved */
+        Approved: {
+            /** Approved */
+            approved: number;
+        };
         /**
          * CameraMotion
          * @enum {string}
@@ -496,6 +870,34 @@ export interface components {
             /** Enabled */
             enabled: boolean;
         };
+        /**
+         * ExportFile
+         * @description The files of one shot's export, under `DATA_ROOT/{shot_id}/export/`.
+         * @enum {string}
+         */
+        ExportFile: "brief.pdf" | "annotations.json" | "frames.zip";
+        /** ExportRequest */
+        ExportRequest: {
+            /** Shot Ids */
+            shot_ids: number[];
+        };
+        /** ExportRun */
+        ExportRun: {
+            /** Jobs */
+            jobs: components["schemas"]["Job"][];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedShot"][];
+        };
+        /** ExportState */
+        ExportState: {
+            /** Shot Id */
+            shot_id: number;
+            /** Approved */
+            approved: number;
+            job: components["schemas"]["Job"] | null;
+            /** Files */
+            files: components["schemas"]["ExportFile"][];
+        };
         /** Flag */
         Flag: {
             /** Id */
@@ -513,6 +915,20 @@ export interface components {
             ];
             /** Note */
             note: string;
+        };
+        /** FlagToTask */
+        FlagToTask: {
+            task_type: components["schemas"]["TaskType"];
+            /** Target Phrase */
+            target_phrase: string;
+        };
+        /** FromFrame */
+        FromFrame: {
+            level: components["schemas"]["ReferenceLevel"];
+            /** Shot Id */
+            shot_id: number;
+            /** Frame */
+            frame: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -618,6 +1034,33 @@ export interface components {
             directories: string[];
         };
         /**
+         * NewAnnotation
+         * @description A region a supervisor draws by hand.
+         */
+        NewAnnotation: {
+            /** Frame */
+            frame: number;
+            task_type: components["schemas"]["TaskType"];
+            /** Label */
+            label: string;
+            /** Instruction */
+            instruction: string;
+            /** Polygon */
+            polygon: components["schemas"]["PolygonPiece"][];
+            /** @default medium */
+            complexity: components["schemas"]["Complexity"];
+        };
+        /** NewRegion */
+        NewRegion: {
+            task_type: components["schemas"]["TaskType"];
+            /** Polygon */
+            polygon: components["schemas"]["PolygonPiece"][];
+            /** Note */
+            note: string;
+            /** Target Phrase */
+            target_phrase?: string | null;
+        };
+        /**
          * PipelineStep
          * @description Where a run starts. A run always continues to the last step.
          * @enum {string}
@@ -667,6 +1110,70 @@ export interface components {
                 number,
                 number
             ][][];
+        };
+        /**
+         * Reference
+         * @description An example image a user supplies for a sequence or a shot (CLAUDE.md section 6b).
+         */
+        Reference: {
+            /** Id */
+            id: number;
+            level: components["schemas"]["ReferenceLevel"];
+            /** Owner Id */
+            owner_id: number;
+            /** Image Path */
+            image_path: string;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ReferenceDetail */
+        ReferenceDetail: {
+            reference: components["schemas"]["Reference"];
+            /** Regions */
+            regions: components["schemas"]["ReferenceRegion"][];
+        };
+        /**
+         * ReferenceLevel
+         * @enum {string}
+         */
+        ReferenceLevel: "sequence" | "shot";
+        /** ReferenceRegion */
+        ReferenceRegion: {
+            task_type: components["schemas"]["TaskType"];
+            /** Polygon */
+            polygon: components["schemas"]["PolygonPiece"][];
+            /** Note */
+            note: string;
+            /** Id */
+            id: number;
+            /** Reference Id */
+            reference_id: number;
+            /** Bbox */
+            bbox: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /** Target Phrase */
+            target_phrase: string;
+        };
+        /** RegionEdit */
+        RegionEdit: {
+            task_type: components["schemas"]["TaskType"];
+            /** Polygon */
+            polygon: components["schemas"]["PolygonPiece"][];
+            /** Note */
+            note: string;
+            /** Target Phrase */
+            target_phrase: string;
         };
         /**
          * Review
@@ -719,6 +1226,8 @@ export interface components {
             /** Shot Id */
             shot_id: number;
             source_level: components["schemas"]["ScopeLevel"];
+            /** Reference Region Id */
+            reference_region_id?: number | null;
         };
         /**
          * ScopeItemFields
@@ -742,6 +1251,11 @@ export interface components {
         ScopeText: {
             /** Text */
             text: string;
+        };
+        /** SequenceApproval */
+        SequenceApproval: {
+            /** Min Confidence */
+            min_confidence?: number | null;
         };
         /** SequenceNode */
         SequenceNode: {
@@ -809,6 +1323,20 @@ export interface components {
             pipeline_job?: components["schemas"]["Job"] | null;
             /** Frames */
             frames: number[];
+        };
+        /** ShotReviewSummary */
+        ShotReviewSummary: {
+            /** Shot Id */
+            shot_id: number;
+            /** Code */
+            code: string;
+            status: components["schemas"]["ShotStatus"];
+            /** Proposed */
+            proposed: number;
+            /** Approved */
+            approved: number;
+            /** Lowest Confidence */
+            lowest_confidence: number | null;
         };
         /** ShotScan */
         ShotScan: {
@@ -1557,6 +2085,641 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Review"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_annotation_annotations__annotation_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                annotation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnotationEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Annotation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_annotation_shots__shot_id__annotations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAnnotation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Annotation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_shot_shots__shot_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_sequence_sequences__sequence_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sequence_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SequenceApproval"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sequence_review_sequences__sequence_id__review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sequence_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotReviewSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    convert_flag_flags__flag_id__convert_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flag_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlagToTask"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Annotation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_flag_flags__flag_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flag_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Flag"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_reference_references_upload_put: {
+        parameters: {
+            query: {
+                level: components["schemas"]["ReferenceLevel"];
+                shot_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reference"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reference_from_frame_references_from_frame_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FromFrame"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reference"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_references_shots__shot_id__references_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceDetail"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reference_image_references__reference_id__image_jpg_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_reference_references__reference_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reference"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_region_references__reference_id__regions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRegion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceRegion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_region_reference_regions__region_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                region_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegionEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceRegion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_region_reference_regions__region_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                region_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceRegion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_state_shots__shot_id__export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_shot_shots__shot_id__export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_states_exports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportState"][];
+                };
+            };
+        };
+    };
+    export_shots_exports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportRun"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_file_shots__shot_id__export__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+                name: components["schemas"]["ExportFile"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

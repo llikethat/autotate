@@ -24,6 +24,18 @@ export type Review = Schemas['Review'];
 export type Annotation = Schemas['Annotation'];
 export type Flag = Schemas['Flag'];
 export type SequenceRun = Schemas['SequenceRun'];
+export type AnnotationEdit = Schemas['AnnotationEdit'];
+export type NewAnnotation = Schemas['NewAnnotation'];
+export type Approved = Schemas['Approved'];
+export type ShotReviewSummary = Schemas['ShotReviewSummary'];
+export type Reference = Schemas['Reference'];
+export type ReferenceRegion = Schemas['ReferenceRegion'];
+export type ReferenceDetail = Schemas['ReferenceDetail'];
+export type NewRegion = Schemas['NewRegion'];
+export type RegionEdit = Schemas['RegionEdit'];
+export type ExportState = Schemas['ExportState'];
+export type ExportRun = Schemas['ExportRun'];
+export type ExportFile = Schemas['ExportFile'];
 
 export class ApiError extends Error {
   constructor(
@@ -83,6 +95,39 @@ export const api = {
   review: (id: number) => request<Review>(`/shots/${id}/review`),
   runShot: (id: number) => post<Job>(`/shots/${id}/pipeline`, {}),
   runSequence: (id: number) => post<SequenceRun>(`/sequences/${id}/pipeline`, {}),
+  editAnnotation: (id: number, edit: AnnotationEdit) =>
+    post<Annotation>(`/annotations/${id}`, edit, 'PATCH'),
+  addAnnotation: (shot: number, body: NewAnnotation) =>
+    post<Annotation>(`/shots/${shot}/annotations`, body),
+  approveShot: (id: number) => post<Approved>(`/shots/${id}/approve`, {}),
+  approveSequence: (id: number, min_confidence: number | null) =>
+    post<Approved>(`/sequences/${id}/approve`, { min_confidence }),
+  sequenceReview: (id: number) => request<ShotReviewSummary[]>(`/sequences/${id}/review`),
+  convertFlag: (id: number, task_type: TaskType, target_phrase: string) =>
+    post<Annotation>(`/flags/${id}/convert`, { task_type, target_phrase }),
+  dismissFlag: (id: number) => request<Flag>(`/flags/${id}`, { method: 'DELETE' }),
+  references: (shot: number) => request<ReferenceDetail[]>(`/shots/${shot}/references`),
+  referenceFromFrame: (level: Reference['level'], shot_id: number, frame: number) =>
+    post<Reference>('/references/from-frame', { level, shot_id, frame }),
+  uploadReference: (level: Reference['level'], shot: number, file: Blob) =>
+    request<Reference>(`/references/upload?${new URLSearchParams({ level, shot_id: `${shot}` })}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: file,
+    }),
+  deleteReference: (id: number) => request<Reference>(`/references/${id}`, { method: 'DELETE' }),
+  addRegion: (reference: number, body: NewRegion) =>
+    post<ReferenceRegion>(`/references/${reference}/regions`, body),
+  editRegion: (id: number, body: RegionEdit) =>
+    post<ReferenceRegion>(`/reference-regions/${id}`, body, 'PUT'),
+  deleteRegion: (id: number) =>
+    request<ReferenceRegion>(`/reference-regions/${id}`, { method: 'DELETE' }),
+  exports: () => request<ExportState[]>('/exports'),
+  exportShots: (shot_ids: number[]) => post<ExportRun>('/exports', { shot_ids }),
+  exportShot: (id: number) => post<Job>(`/shots/${id}/export`, {}),
+  exportState: (id: number) => request<ExportState>(`/shots/${id}/export`),
+  exportUrl: (id: number, name: ExportFile) => `/api/shots/${id}/export/${name}`,
+  referenceUrl: (id: number) => `/api/references/${id}/image.jpg`,
   frameUrl: (id: number, frame: number, size: 'proxy' | 'thumb', version: number) =>
     `/api/shots/${id}/frames/${frame}/${size}.jpg?v=${version}`,
 };

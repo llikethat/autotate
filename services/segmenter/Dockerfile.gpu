@@ -1,0 +1,14 @@
+# The segmenter with the real models. PyTorch brings its own CUDA libraries; the host needs
+# only the NVIDIA driver and the NVIDIA container toolkit.
+FROM python:3.11.18-slim-trixie
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+    PYTHONPATH=/app HOME=/tmp TQDM_DISABLE=1
+RUN pip install --no-cache-dir uv==0.11.32
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+# `uv sync` and not `uv export`: PyTorch comes from its own index, which only the lock names.
+RUN UV_PROJECT_ENVIRONMENT=/usr/local uv sync --frozen --only-group segmenter-gpu --no-cache \
+    && rm -rf /app/.venv
+COPY packages/common ./common
+COPY services/segmenter/ ./
+CMD ["uvicorn", "autotate_segmenter.main:app", "--host", "0.0.0.0", "--port", "8001"]

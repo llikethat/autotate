@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import TypeVar
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 from pydantic import BaseModel
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
@@ -23,10 +23,10 @@ from sqlalchemy.orm import Session
 from autotate_api import models
 from autotate_worker.chroma import chroma_candidate, screen_fractions
 from autotate_worker.keyframes import load_gray, select_keyframes
-from autotate_worker.scope import parse_scope, representative_frames
+from autotate_worker.scope import parse_scope, representative_frames, sync_reference_items
 from autotate_worker.segmenter_client import SegmenterClient
 from common.config import Settings
-from common.geometry import to_pixels
+from common.marks import draw_marks, save_crop
 from common.polygons import mask_to_pieces
 from common.rle import Mask, decode
 from common.schemas import (
@@ -36,7 +36,7 @@ from common.schemas import (
     PolygonPiece,
     ShotType,
 )
-from common.segmentation import DepthRequest, ImageRequest, VideoRequest
+from common.segmentation import DepthRequest, Example, ImageRequest, VideoRequest
 from common.vlm import (
     Candidate,
     FlagRequest,
@@ -49,8 +49,6 @@ from common.vlm import (
 
 logger = logging.getLogger("worker")
 T = TypeVar("T")
-VLM_IMAGE_LONG_EDGE = 1280
-MARK_COLOUR = (255, 230, 0)
 
 
 class Region(BaseModel):
@@ -81,6 +79,17 @@ class Context:
     settings: Settings
     vlm: VlmClient
     segmenter: SegmenterClient
+    step_span: tuple[float, float] = (0.0, 1.0)
+    """The part of the job's progress the running step covers."""
+
+    def advance(self, fraction: float) -> None:
+        """Take how far the running step is (0 to 1) and save the job's progress.
+
+        Commits, so call it only while the step has nothing half-written.
+        """
+        start, end = self.step_span
+        self.job.progress = start + (end - start) * fraction
+        self.session.commit()
 
     @property
     def log(self) -> dict[str, object]:
@@ -166,9 +175,13 @@ def classify(ctx: Context) -> None:
 
 
 def scope(ctx: Context) -> None:
-    """Step 3: parse the scope, unless the shot already has tasks (they may be hand-edited)."""
+    """Step 3: parse the scope, unless the shot already has tasks (they may be hand-edited).
+
+    Regions outlined on reference images are added as tasks either way (section 6b).
+    """
     if not ctx.items():
         parse_scope(ctx.session, ctx.shot, ctx.settings)
+    sync_reference_items(ctx.session, ctx.shot)
 
 
 def keyframes(ctx: Context) -> None:
@@ -181,6 +194,7 @@ def keyframes(ctx: Context) -> None:
         ctx.settings.max_keyframes,
         ctx.settings.camera_static_threshold,
         ctx.settings.keyframe_view_shift,
+        ctx.settings.keyframe_new_content,
     )
     ctx.shot.camera_motion = result.camera_motion
     ctx.shot.keyframes = result.keyframes
@@ -218,27 +232,50 @@ def _clear_results(ctx: Context) -> None:
         shutil.rmtree(ctx.shot_dir / folder, ignore_errors=True)
 
 
+def _example(ctx: Context, item: models.ScopeItem) -> Example | None:
+    """Take a task; return the reference region it came from, as an example to look for."""
+    if item.reference_region_id is None:
+        return None
+    region = ctx.session.get_one(models.ReferenceRegion, item.reference_region_id)
+    reference = ctx.session.get_one(models.Reference, region.reference_id)
+    image = ctx.settings.data_root / reference.image_path
+    bbox: BBox = (region.bbox[0], region.bbox[1], region.bbox[2], region.bbox[3])
+    return Example(image_path=str(image), bbox=bbox)
+
+
 def localize(ctx: Context) -> None:
     """Step 5: have the segmenter find and track each task's target; save tracks and masks."""
     numbers, keys = ctx.frames(), list(ctx.shot.keyframes)
     if not keys:
         raise RuntimeError("no keyframes yet; run the keyframes step first")
-    _clear_results(ctx)
-    regions: list[Region] = []
-    for item in ctx.items():
+    # The segmenter is asked first, and once per distinct target: two tasks on the same thing
+    # (a roto and a core matte of one person) share one answer.
+    items, answers = ctx.items(), {}
+    for done, item in enumerate(items, 1):
+        example = _example(ctx, item)
+        target = (item.target_phrase.lower(), example.model_dump_json() if example else "")
+        if target in answers:
+            continue
         request = VideoRequest(
             proxy_dir=str(ctx.shot_dir / "proxy"),
             first_frame=numbers[0],
             last_frame=numbers[-1],
             keyframes=keys,
             phrase=item.target_phrase.lower(),
+            example=example,
             shot_id=ctx.shot.id,
             job_id=ctx.job.id,
         )
         model = ctx.settings.segmenter_backend
         what = f"localize '{item.target_phrase}'"
-        response = ctx.timed(what, model, partial(ctx.segmenter.video, request))
-        for instance in response.instances:
+        answers[target] = ctx.timed(what, model, partial(ctx.segmenter.video, request))
+        ctx.advance(0.9 * done / len(items))
+    _clear_results(ctx)
+    regions: list[Region] = []
+    for item in items:
+        example = _example(ctx, item)
+        target = (item.target_phrase.lower(), example.model_dump_json() if example else "")
+        for instance in answers[target].instances:
             seen = [f.frame for f in instance.frames]
             track = models.Track(
                 shot_id=ctx.shot.id,
@@ -304,25 +341,6 @@ def depth(ctx: Context) -> None:
     ctx.save_regions(regions)
 
 
-def draw_marks(proxy: Path, outlines: dict[int, list[PolygonPiece]], out: Path) -> None:
-    """Take a proxy and numbered outlines; save the image the VLM is shown (set of marks)."""
-    with Image.open(proxy) as image:
-        canvas = image.convert("RGB")
-    canvas.thumbnail((VLM_IMAGE_LONG_EDGE, VLM_IMAGE_LONG_EDGE))
-    width, height = canvas.size
-    draw = ImageDraw.Draw(canvas)
-    for number, pieces in outlines.items():
-        for piece in pieces:
-            for ring in (piece.outer, *piece.holes):
-                points = [to_pixels(point, width, height) for point in ring]
-                draw.line([*points, points[0]], fill=MARK_COLOUR, width=3)
-        x, y = to_pixels(pieces[0].outer[0], width, height)
-        draw.rectangle((x, y, x + 22, y + 16), fill=(0, 0, 0))
-        draw.text((x + 4, y + 2), str(number), fill=MARK_COLOUR)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    canvas.save(out, quality=90)
-
-
 def _track_labels(items: list[models.ScopeItem], regions: list[Region]) -> dict[int, str]:
     """Name each track after its task; number them when a task has several."""
     labels: dict[int, str] = {}
@@ -346,6 +364,10 @@ def verify(ctx: Context) -> None:
     )
     ctx.session.execute(delete(models.Annotation).where(*replaced))
     for item in items:
+        example, crop = _example(ctx, item), None
+        if example:
+            crop = ctx.shot_dir / "marks" / f"reference_{item.id}.jpg"
+            save_crop(Path(example.image_path), example.bbox, crop)
         for frame in sorted({r.frame for r in regions if r.item_id == item.id}):
             numbered: dict[int, Region] = {}
             outlines: dict[int, list[PolygonPiece]] = {}
@@ -377,6 +399,7 @@ def verify(ctx: Context) -> None:
                 frame=frame,
                 image=image,
                 candidates=candidates,
+                reference_image=crop,
             )
             prompt = verify_prompt(ctx.prompt("verify"), request)
             model = ctx.settings.vlm_backend
@@ -464,6 +487,7 @@ def run_steps(ctx: Context, from_step: str = "classify") -> bool:
         raise ValueError(f"unknown pipeline step: {from_step}")
     todo = names[names.index(from_step) :]
     for done, name in enumerate(todo, 1):
+        ctx.step_span = ((done - 1) / len(todo), done / len(todo))
         try:
             STEPS[name](ctx)
         except Exception as error:

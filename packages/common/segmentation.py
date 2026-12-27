@@ -35,12 +35,21 @@ class ImageResponse(BaseModel):
     results: list[PhraseResult]
 
 
+class Example(BaseModel):
+    """A region of a reference image that shows what to find (CLAUDE.md section 6b)."""
+
+    image_path: str
+    bbox: BBox
+
+
 class VideoRequest(BaseModel):
     proxy_dir: str
     first_frame: int
     last_frame: int
     keyframes: list[int] = Field(min_length=1)
     phrase: str = Field(min_length=1)
+    example: Example | None = None
+    """Used instead of the phrase for detection when EXAMPLE_BACKEND is not none."""
     shot_id: int | None = None
     job_id: int | None = None
 

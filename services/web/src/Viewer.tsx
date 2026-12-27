@@ -2,9 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { api, type Review, type ShotDetail } from './api/client';
 import { nearestFrame, statusText, stepFrame } from './frames';
+import { Editor } from './Editor';
 import { Overlay } from './Overlay';
-import { Proposals } from './Proposals';
+import { References } from './References';
+import { ReviewPanel, type Draft } from './ReviewPanel';
 import { ScopePanel } from './ScopePanel';
+import { TASK_COLORS } from './taskColors';
+import { Tracks } from './Tracks';
 
 const DEFAULT_FPS = 24;
 const PRELOAD = 8;
@@ -62,10 +66,23 @@ function ColorspaceForm({ detail, onQueued }: { detail: ShotDetail; onQueued: ()
   );
 }
 
-function Player({ detail, review }: { detail: ShotDetail; review: Review | null }) {
+interface PlayerProps {
+  detail: ShotDetail;
+  review: Review | null;
+  onChanged: () => void;
+  onFrameShown: (frame: number) => void;
+}
+
+function Player({ detail, review, onChanged, onFrameShown }: PlayerProps) {
   const { shot, frames, job } = detail;
-  const [frame, setFrame] = useState(frames[0] ?? 0);
+  const [frame, setFrameNumber] = useState(frames[0] ?? 0);
   const [playing, setPlaying] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  // An outline belongs to one frame, so moving to another frame ends the edit.
+  const setFrame = useCallback((next: number | ((frame: number) => number)) => {
+    setDraft(null);
+    setFrameNumber(next);
+  }, []);
   const version = job?.id ?? 0;
   const current = nearestFrame(frames, frame);
   const url = useCallback(
@@ -88,7 +105,9 @@ function Player({ detail, review }: { detail: ShotDetail; review: Review | null 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [frames]);
+  }, [frames, setFrame]);
+
+  useEffect(() => onFrameShown(current), [current, onFrameShown]);
 
   useEffect(() => {
     if (!playing) return;
@@ -101,7 +120,7 @@ function Player({ detail, review }: { detail: ShotDetail; review: Review | null 
       1000 / (shot.fps ?? DEFAULT_FPS),
     );
     return () => clearInterval(timer);
-  }, [playing, frames, shot.fps]);
+  }, [playing, frames, shot.fps, setFrame]);
 
   useEffect(() => {
     for (let ahead = 1; ahead <= PRELOAD; ahead += 1) {
@@ -115,8 +134,18 @@ function Player({ detail, review }: { detail: ShotDetail; review: Review | null 
         <img className="plate" src={url(current)} alt={`${shot.code} frame ${current}`} />
         {review && (
           <Overlay
-            annotations={review.annotations.filter((a) => a.frame === current)}
+            annotations={review.annotations.filter(
+              (a) => a.frame === current && a.id !== draft?.id && a.status !== 'rejected',
+            )}
             flags={review.flags.filter((f) => f.frame === current)}
+          />
+        )}
+        {draft && (
+          <Editor
+            pieces={draft.pieces}
+            tool={draft.tool}
+            colour={TASK_COLORS[draft.task_type]}
+            onChange={(pieces) => setDraft({ ...draft, pieces })}
           />
         )}
       </div>
@@ -154,7 +183,29 @@ function Player({ detail, review }: { detail: ShotDetail; review: Review | null 
           ))}
         </div>
       )}
-      {review && <Proposals review={review} frame={current} onFrame={setFrame} />}
+      {review && (
+        <Tracks
+          review={review}
+          first={frames[0] ?? current}
+          last={frames[frames.length - 1] ?? current}
+          frame={current}
+          onFrame={(wanted) => setFrame(nearestFrame(frames, wanted))}
+        />
+      )}
+      {review && (
+        <ReviewPanel
+          shotId={shot.id}
+          review={review}
+          frame={current}
+          draft={draft}
+          onDraft={(next) => {
+            if (next) setPlaying(false);
+            setDraft(next);
+          }}
+          onFrame={setFrame}
+          onChanged={onChanged}
+        />
+      )}
     </div>
   );
 }
@@ -181,6 +232,8 @@ export function Viewer({ shotId }: { shotId: number }) {
   const annotating = active(run?.state);
   const [review, setReview] = useState<Review | null>(null);
   const [runError, setRunError] = useState('');
+  const [shown, setShown] = useState<number | null>(null);
+  const [edits, setEdits] = useState(0);
 
   useEffect(() => {
     let current = true;
@@ -193,7 +246,12 @@ export function Viewer({ shotId }: { shotId: number }) {
     return () => {
       current = false;
     };
-  }, [shotId, run?.id, run?.state]);
+  }, [shotId, run?.id, run?.state, edits]);
+
+  const onChanged = useCallback(() => {
+    setEdits((count) => count + 1);
+    load();
+  }, [load]);
 
   useEffect(() => {
     if (!busy && !annotating) return;
@@ -214,7 +272,13 @@ export function Viewer({ shotId }: { shotId: number }) {
         <p className="warning">Missing frames: {shot.missing_frames.join(', ')}</p>
       )}
       {!busy && frames.length > 0 && (
-        <Player key={`${shot.id}-${job?.id}`} detail={detail} review={review} />
+        <Player
+          key={`${shot.id}-${job?.id}`}
+          detail={detail}
+          review={review}
+          onChanged={onChanged}
+          onFrameShown={setShown}
+        />
       )}
       <div className="row">
         <button
@@ -240,6 +304,7 @@ export function Viewer({ shotId }: { shotId: number }) {
         {runError && <span className="error">{runError}</span>}
       </div>
       <ScopePanel shotId={shot.id} ingested={shot.first_frame != null} />
+      {frames.length > 0 && <References shotId={shot.id} frame={shown} />}
       <Details detail={detail} />
       <ColorspaceForm key={shot.id} detail={detail} onQueued={load} />
     </section>

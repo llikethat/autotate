@@ -35,34 +35,64 @@ def test_phase_shift_finds_a_known_translation() -> None:
     assert phase_shift(frame, moved) == (-3, 7)
 
 
-def test_static_camera_gets_first_middle_last_and_the_motion_peak() -> None:
-    result = select_keyframes(static_shot(), FRAMES, 12, 0.02, 0.15)
+def entering_shot() -> Gray:
+    """A fixed background. A bright block comes in from the left edge at frame 1020."""
+    frames = np.repeat(texture()[None, :, :WIDTH], len(FRAMES), axis=0).copy()
+    frames[19:, 10:80, 0:30] = 1.0
+    return frames
+
+
+def subject_shot() -> Gray:
+    """A fixed textured lower half; a block sways in front of a flat screen above it."""
+    frames = np.full((len(FRAMES), HEIGHT, WIDTH), 0.4, dtype=np.float32)
+    frames[:, 45:, :] = texture()[45:, :WIDTH]
+    block = texture()[:34, 200:230]
+    for index in range(len(FRAMES)):
+        x = 60 + round(12 * np.sin(index / 3))
+        frames[index, 5:39, x : x + 30] = block
+    return frames
+
+
+def test_static_camera_with_nothing_new_gets_one_keyframe() -> None:
+    result = select_keyframes(static_shot(), FRAMES, 12, 0.02, 0.15, 0.05)
     assert result.camera_motion == CameraMotion.STATIC
-    assert result.keyframes == [1001, 1020, 1021, 1040]
+    assert result.keyframes == [1001]
+
+
+def test_static_camera_gets_a_keyframe_when_something_enters() -> None:
+    result = select_keyframes(entering_shot(), FRAMES, 12, 0.02, 0.15, 0.05)
+    assert result.camera_motion == CameraMotion.STATIC
+    assert result.keyframes == [1001, 1020]
+
+
+def test_a_large_moving_subject_is_not_a_camera_move() -> None:
+    result = select_keyframes(subject_shot(), FRAMES, 12, 0.02, 0.15, 0.05)
+    assert result.camera_motion == CameraMotion.STATIC
+    assert result.keyframes == [1001]
 
 
 def test_moving_camera_gets_a_keyframe_each_time_the_view_shifts() -> None:
-    result = select_keyframes(panning_shot(), FRAMES, 12, 0.02, 0.16)
+    result = select_keyframes(panning_shot(), FRAMES, 12, 0.02, 0.16, 0.05)
     assert result.camera_motion == CameraMotion.MOVING
     # 4 pixels a frame over a width of 160: the view shifts by more than 0.16 every 7 frames.
-    assert result.keyframes == [1001, 1008, 1015, 1021, 1022, 1029, 1036, 1040]
+    assert result.keyframes == [1001, 1008, 1015, 1022, 1029, 1036]
 
 
-def test_keyframes_are_capped_but_keep_first_middle_and_last() -> None:
-    result = select_keyframes(panning_shot(), FRAMES, 5, 0.02, 0.15)
-    assert len(result.keyframes) == 5
-    assert {1001, 1021, 1040} <= set(result.keyframes)
+def test_keyframes_are_capped_and_keep_the_first() -> None:
+    result = select_keyframes(panning_shot(), FRAMES, 3, 0.02, 0.15, 0.05)
+    assert len(result.keyframes) == 3 and result.keyframes[0] == 1001
 
 
 def test_small_shake_is_still_a_static_camera() -> None:
     wide = texture()
     offsets = [0, 1, 0, 1, 2, 1, 0, 1] * 5
     shaky = np.stack([wide[:, 20 + o : 20 + o + WIDTH] for o in offsets])
-    assert select_keyframes(shaky, FRAMES, 12, 0.02, 0.15).camera_motion == CameraMotion.STATIC
+    result = select_keyframes(shaky, FRAMES, 12, 0.02, 0.15, 0.05)
+    assert result.camera_motion == CameraMotion.STATIC
 
 
 def test_one_frame_shot() -> None:
-    result = select_keyframes(static_shot()[:1], [1001], 12, 0.02, 0.15)
+    result = select_keyframes(static_shot()[:1], [1001], 12, 0.02, 0.15, 0.05)
     assert result.keyframes == [1001]
 
 

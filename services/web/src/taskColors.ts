@@ -17,3 +17,5 @@ export const TASK_COLORS: Record<TaskType, string> = {
 export const FLAG_COLOR = '#ffffff';
 
 export const taskName = (type: string) => type.replaceAll('_', ' ');
+
+export const TASK_TYPES = Object.keys(TASK_COLORS) as TaskType[];

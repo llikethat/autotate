@@ -1,4 +1,5 @@
-"""The vision-language model behind one interface. The real client arrives in Phase 6."""
+"""The vision-language model behind one interface, and its mock. The real client is in
+`common.vlm_openai`."""
 
 import json
 import re
@@ -9,6 +10,7 @@ from typing import Any, Protocol, Self
 
 from pydantic import BaseModel, Field, model_validator
 
+from common.config import Settings
 from common.schemas import (
     BBox,
     Complexity,
@@ -76,6 +78,8 @@ class VerifyRequest(BaseModel):
     frame: int
     image: Path
     candidates: list[Candidate]
+    reference_image: Path | None = None
+    """The outlined part of a reference image, when the task comes from one."""
 
 
 class VerifyAnswer(BaseModel):
@@ -107,6 +111,43 @@ class FlagAnswer(BaseModel):
     items: list[FlagItem]
 
 
+class RegionToName(BaseModel):
+    number: int
+    """The number drawn on the reference image."""
+    task_type: TaskType
+    note: str
+
+
+class DescribeRequest(BaseModel):
+    image: Path
+    """The reference image with the regions drawn as numbered outlines."""
+    regions: list[RegionToName]
+
+
+class RegionPhrase(BaseModel):
+    number: int
+    phrase: str
+
+    @model_validator(mode="after")
+    def _phrase_length(self) -> Self:
+        if not 1 <= len(self.phrase.split()) <= 5:
+            raise ValueError("phrase must be 1 to 5 words")
+        return self
+
+
+class RegionPhrases(BaseModel):
+    regions: list[RegionPhrase]
+
+
+def describe_prompt(template_path: Path, request: DescribeRequest) -> str:
+    """Take the describe-reference template and a request; return the filled prompt."""
+    lines = [
+        f"{r.number}: {r.task_type.value}" + (f", note: {r.note}" if r.note.strip() else "")
+        for r in request.regions
+    ]
+    return render(template_path, regions="\n".join(lines))
+
+
 def render(template_path: Path, **values: object) -> str:
     """Take a prompt template and its values; return the filled prompt."""
     return Template(template_path.read_text()).substitute({k: str(v) for k, v in values.items()})
@@ -132,6 +173,12 @@ def verify_prompt(template_path: Path, request: VerifyRequest) -> str:
         shot_type=request.shot_type.value,
         candidates="\n".join(lines),
         reasons=", ".join(r.value for r in ComplexityReason),
+        reference=(
+            "A second image is attached: the example the supervisor outlined. A candidate "
+            "matches when it shows the same kind of thing as that example."
+            if request.reference_image
+            else "No example image was given for this task."
+        ),
     )
 
 
@@ -150,6 +197,10 @@ class VlmClient(Protocol):
 
     def flag_unlisted(self, request: FlagRequest, prompt: str) -> FlagAnswer:
         """Take one frame and what the scope covers; return what else needs cleanup."""
+        ...
+
+    def describe_regions(self, request: DescribeRequest, prompt: str) -> RegionPhrases:
+        """Take a reference image with numbered regions; return a short phrase for each."""
         ...
 
 
@@ -204,6 +255,17 @@ class MockVlm:
         items = [FlagItem(**f) for f in self._fixed["flags"] if f["phrase"] not in covered]
         return FlagAnswer(items=items)
 
+    def describe_regions(self, request: DescribeRequest, prompt: str) -> RegionPhrases:
+        """Take numbered regions; name each after an object in its note, else its task type."""
+        defaults: dict[str, str] = self._fixed["reference_phrases"]
+        phrases = []
+        for region in request.regions:
+            note = region.note.lower()
+            named = [o for o in self._rules["objects"] if _has(note, [o, f"{o}s"])]
+            phrase = named[0] if named else defaults[region.task_type.value]
+            phrases.append(RegionPhrase(number=region.number, phrase=phrase))
+        return RegionPhrases(regions=phrases)
+
     def _tasks(self, sentence: str) -> list[tuple[TaskType, str]]:
         """Take one lower-case sentence; return the task type and target of each rule it meets."""
         if sentence.startswith(tuple(self._rules["negations"])):
@@ -244,8 +306,11 @@ class MockVlm:
         return ParsedScope(items=items)
 
 
-def make_vlm(backend: str) -> VlmClient:
-    """Take VLM_BACKEND; return the client."""
-    if backend == "mock":
+def make_vlm(settings: Settings) -> VlmClient:
+    """Take the settings; return the client VLM_BACKEND names."""
+    if settings.vlm_backend == "mock":
         return MockVlm()
-    raise RuntimeError("VLM_BACKEND=vllm is not built yet (Phase 6); use mock")
+    # Imported here so that code which only uses the mock needs no `openai` package.
+    from common.vlm_openai import OpenAiVlm
+
+    return OpenAiVlm(settings)

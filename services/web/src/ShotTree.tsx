@@ -6,9 +6,11 @@ interface Props {
   selected: number | null;
   onSelect: (shotId: number) => void;
   onRunSequence: (sequenceId: number) => void;
+  onReviewSequence: (sequenceId: number) => void;
 }
 
-export function ShotTree({ shows, selected, onSelect, onRunSequence }: Props) {
+export function ShotTree(props: Props) {
+  const { shows, selected, onSelect, onRunSequence, onReviewSequence } = props;
   if (shows.length === 0) return <p className="hint">No shots yet. Use “Add shots”.</p>;
   return (
     <ul className="tree">
@@ -26,6 +28,14 @@ export function ShotTree({ shows, selected, onSelect, onRunSequence }: Props) {
                   onClick={() => onRunSequence(sequence.id)}
                 >
                   Annotate all
+                </button>{' '}
+                <button
+                  type="button"
+                  className="small"
+                  title="See which shots need a look, and approve the sequence"
+                  onClick={() => onReviewSequence(sequence.id)}
+                >
+                  Review
                 </button>
                 <ul>
                   {sequence.shots.map(({ shot, job, pipeline_job: run }) => (

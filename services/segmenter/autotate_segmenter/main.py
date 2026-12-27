@@ -12,7 +12,7 @@ from fastapi import FastAPI, HTTPException
 from PIL import Image
 
 from autotate_segmenter.backends import Backends, load_backends
-from autotate_segmenter.tracking import detect_masks, track_phrase
+from autotate_segmenter.tracking import Detect, detect_masks, phrase_detector, track_phrase
 from common.config import Settings, get_settings
 from common.logging import configure_logging
 from common.rle import encode, mask_bbox
@@ -100,7 +100,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         for phrase in request.phrases:
             found = [
                 Detection(mask_rle=encode(mask), bbox=bbox, score=box.score)
-                for mask, box in detect_masks(models, image, phrase)
+                for mask, box in detect_masks(models, image, phrase_detector(models, phrase))
                 if (bbox := mask_bbox(mask)) is not None
             ]
             results.append(PhraseResult(phrase=phrase, detections=found))
@@ -112,9 +112,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         models = backends()
         directory = _inside_data_root(request.proxy_dir, settings)
         frames = _proxy_frames(request, directory)
+        detect: Detect = phrase_detector(models, request.phrase)
+        finder, example = models.example, request.example
+        if example is not None and finder is not None:
+            shown, box = _inside_data_root(example.image_path, settings), example.bbox
+            detect = lambda image: finder.detect(image, shown, box)  # noqa: E731
         start = time.monotonic()
         with video_lock:
-            instances = track_phrase(models, frames, request.keyframes, request.phrase)
+            # The loaded frames stay in memory for the shot's next task; loading them is the
+            # slowest part. They are freed when another shot arrives.
+            instances = track_phrase(models, frames, request.keyframes, detect)
         logger.info(
             "video segmentation done",
             extra={

@@ -12,6 +12,18 @@
     "paint_cleanup": "Clean up the {phrase}.",
     "other": "Review the {phrase} with the supervisor."
   },
+  "reference_phrases": {
+    "roto": "outlined subject",
+    "garbage_matte": "outlined subject",
+    "core_matte": "outlined subject",
+    "paint_marker": "tracking marker",
+    "paint_wire_rig": "rig",
+    "paint_object": "outlined object",
+    "paint_shadow": "shadow",
+    "clean_plate": "outlined area",
+    "paint_cleanup": "outlined area",
+    "other": "outlined area"
+  },
   "flags": [
     { "phrase": "light stand", "note": "A light stand is visible and is not in the written scope." }
   ]

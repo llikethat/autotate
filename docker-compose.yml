@@ -1,5 +1,7 @@
-# Phase 0 defines the mock profile only. The single-gpu and multi-gpu profiles and the vlm
-# service are added in Phase 6, after the vLLM version and model paths are known.
+# Three profiles. Start them with `make up-mock` or `make up`, which set the backends to match.
+#   mock        no GPU: mock VLM and mock segmenter.
+#   single-gpu  the VLM and the segmenter share GPU 0; vLLM's share of its memory is capped.
+#   multi-gpu   the VLM on GPU 0 and the segmenter on GPU 1.
 name: autotate
 
 x-python-env: &python-env
@@ -8,23 +10,32 @@ x-python-env: &python-env
   PLATES_ROOT: /plates
   UPLOADS_ROOT: /uploads
   DATA_ROOT: /data
-  MODELS_ROOT: /models
-  MODEL_REPOS_ROOT: /models
+  MODELS_ROOT: /model-repos
+  MODEL_REPOS_ROOT: /model-repos
   DATABASE_URL: postgresql+pg8000://autotate:${POSTGRES_PASSWORD:-autotate}@postgres:5432/autotate
   REDIS_URL: redis://redis:6379/0
   VLM_BACKEND: ${VLM_BACKEND:-mock}
+  VLM_BASE_URL: http://vlm:8000/v1
+  VLM_MODEL: ${VLM_MODEL:-}
   SCOPE_SOURCE: ${SCOPE_SOURCE:-typed}
   PROMPTS_ROOT: /app/prompts
   SEGMENTER_BACKEND: ${SEGMENTER_BACKEND:-mock}
   SEGMENTER_BASE_URL: http://segmenter:8001
+  GDINO_MODEL_PATH: ${GDINO_MODEL_PATH:-}
+  GDINO_BOX_THRESHOLD: ${GDINO_BOX_THRESHOLD:-0.30}
+  GDINO_TEXT_THRESHOLD: ${GDINO_TEXT_THRESHOLD:-0.25}
+  SAM2_CHECKPOINT_PATH: ${SAM2_CHECKPOINT_PATH:-}
+  SAM2_CONFIG: ${SAM2_CONFIG:-}
+  SAM2_REPO_PATH: ${SAM2_REPO_PATH:-}
   OCIO_CONFIG: ${OCIO_CONFIG:-}
   VIDEO_START_FRAME: ${VIDEO_START_FRAME:-1001}
   DEPTH_BACKEND: ${DEPTH_BACKEND:-none}
+  EXAMPLE_BACKEND: ${EXAMPLE_BACKEND:-none}
   MAX_KEYFRAMES: ${MAX_KEYFRAMES:-12}
   CHROMA_THRESHOLD: ${CHROMA_THRESHOLD:-0.25}
 
 x-app: &app
-  profiles: [mock]
+  profiles: [mock, single-gpu, multi-gpu]
   user: "${APP_UID:-1000}:${APP_GID:-1000}"
   restart: unless-stopped
   environment: *python-env
@@ -33,6 +44,43 @@ x-plates: &plates ${PLATES_HOST_DIR:-./.local/plates}:/plates:ro
 x-data: &data ${DATA_HOST_DIR:-./.local/data}:/data
 x-uploads: &uploads ${UPLOADS_HOST_DIR:-./.local/uploads}:/uploads
 x-uploads-ro: &uploads-ro ${UPLOADS_HOST_DIR:-./.local/uploads}:/uploads:ro
+# The local model repository: model source code and checkpoints. Never written to.
+x-model-repos: &model-repos ${MODEL_REPOS_HOST_DIR:-./.local/models}:/model-repos:ro
+
+# The segmenter with the real models. It answers to the name `segmenter`, like the mock one.
+x-segmenter-gpu: &segmenter-gpu
+  user: "${APP_UID:-1000}:${APP_GID:-1000}"
+  restart: unless-stopped
+  environment: *python-env
+  build: { context: ., dockerfile: services/segmenter/Dockerfile.gpu }
+  image: autotate-segmenter-gpu:0.1.0
+  ports: ["127.0.0.1:${SEGMENTER_PORT:-8001}:8001"]
+  volumes: [*data, *model-repos]
+  networks: { default: { aliases: [segmenter] } }
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8001/readyz')"]
+    interval: 5s
+    retries: 12
+    start_period: 300s
+
+# vLLM serves the VLM from a local folder, never from a hub (v0.35.0: `vllm serve`).
+x-vlm: &vlm
+  image: vllm/vllm-openai:v0.35.0
+  restart: unless-stopped
+  environment:
+    HF_HUB_OFFLINE: "1"
+    TRANSFORMERS_OFFLINE: "1"
+    VLLM_NO_USAGE_STATS: "1"
+    DO_NOT_TRACK: "1"
+  volumes: ["${VLM_MODEL_HOST_DIR:-./.local/models/vlm}:/vlm-model:ro"]
+  networks: { default: { aliases: [vlm] } }
+  ipc: host
+  entrypoint: ["vllm", "serve"]
+  healthcheck:
+    test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+    interval: 10s
+    retries: 12
+    start_period: 900s
 
 services:
   postgres:
@@ -88,7 +136,11 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
-      segmenter: { condition: service_healthy }
+      segmenter: { condition: service_healthy, required: false }
+      segmenter-single-gpu: { condition: service_healthy, required: false }
+      segmenter-multi-gpu: { condition: service_healthy, required: false }
+      vlm-single-gpu: { condition: service_healthy, required: false }
+      vlm-multi-gpu: { condition: service_healthy, required: false }
     healthcheck:
       test: ["CMD-SHELL", "celery -A autotate_worker.app inspect ping -d celery@$$HOSTNAME"]
       interval: 10s
@@ -97,6 +149,7 @@ services:
 
   segmenter:
     <<: *app
+    profiles: [mock]
     build: { context: ., dockerfile: services/segmenter/Dockerfile }
     image: autotate-segmenter:0.1.0
     ports: ["127.0.0.1:${SEGMENTER_PORT:-8001}:8001"]
@@ -106,8 +159,51 @@ services:
       interval: 3s
       retries: 20
 
+  segmenter-single-gpu:
+    <<: *segmenter-gpu
+    profiles: [single-gpu]
+    deploy: &gpu-0
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, device_ids: ["0"], capabilities: [gpu] }]
+
+  segmenter-multi-gpu:
+    <<: *segmenter-gpu
+    profiles: [multi-gpu]
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, device_ids: ["1"], capabilities: [gpu] }]
+
+  vlm-single-gpu:
+    <<: *vlm
+    profiles: [single-gpu]
+    deploy: *gpu-0
+    command:
+      - /vlm-model
+      - --served-model-name=${VLM_MODEL:-vlm}
+      - --host=0.0.0.0
+      - --port=8000
+      - --max-model-len=${VLM_MAX_MODEL_LEN:-16384}
+      - --limit-mm-per-prompt.image=4
+      # The segmenter needs the rest of the card.
+      - --gpu-memory-utilization=${VLM_GPU_MEMORY_FRACTION:-0.6}
+
+  vlm-multi-gpu:
+    <<: *vlm
+    profiles: [multi-gpu]
+    deploy: *gpu-0
+    command:
+      - /vlm-model
+      - --served-model-name=${VLM_MODEL:-vlm}
+      - --host=0.0.0.0
+      - --port=8000
+      - --max-model-len=${VLM_MAX_MODEL_LEN:-16384}
+      - --limit-mm-per-prompt.image=4
+      - --gpu-memory-utilization=0.9
+
   web:
-    profiles: [mock]
+    profiles: [mock, single-gpu, multi-gpu]
     restart: unless-stopped
     build: { context: ., dockerfile: services/web/Dockerfile }
     image: autotate-web:0.1.0
