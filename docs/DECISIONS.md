@@ -214,3 +214,8 @@ They stay unless one causes a technical problem.
 - **Speed (2026-12-27).** The segmenter follows all new objects of a keyframe in one pass,
   keeps a shot's frames loaded until another shot arrives, and the worker asks once per
   distinct target. The 351-frame test shot went from 492 s to 335 s with 12 keyframes.
+- **Tracking only through changed frames (owner's decision, 2026-12-27).** The keyframes step
+  also writes `pipeline/tracking_frames.json`; localize sends it to the segmenter. A file,
+  like the candidate regions, so the data model did not change. A visible range now runs
+  between tracked frames; frames between them have no mask. `TRACKING_MAX_GAP=1` tracks
+  every frame. The starting values are an ASSUMPTION, tried on one shot only.

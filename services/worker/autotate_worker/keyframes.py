@@ -97,6 +97,25 @@ def edge_change(a: NDArray[np.float32], b: NDArray[np.float32]) -> float:
     return float((np.abs(a - b)[band] > PIXEL_CHANGE).mean())
 
 
+def select_tracking_frames(
+    gray: Gray, frame_numbers: list[int], keyframes: list[int], change: float, max_gap: int
+) -> list[int]:
+    """Take small grey frames, their numbers and the keyframes; return the frames to track.
+
+    This is the analysis that runs before the models: objects are followed only through
+    frames where the picture has changed. A frame is kept when more than `change` of its
+    pixels differ from the last kept frame, or when `max_gap` frames have passed. The first
+    frame, the last frame and every keyframe are always kept.
+    """
+    forced = set(keyframes) | {frame_numbers[0], frame_numbers[-1]}
+    kept = [0]
+    for i in range(1, len(frame_numbers)):
+        changed = float((np.abs(gray[i] - gray[kept[-1]]) > PIXEL_CHANGE).mean())
+        if frame_numbers[i] in forced or i - kept[-1] >= max_gap or changed > change:
+            kept.append(i)
+    return [frame_numbers[i] for i in kept]
+
+
 def _spread(indexes: list[int], count: int) -> list[int]:
     """Take sorted indexes; return at most `count` of them, evenly spread."""
     if len(indexes) <= count:

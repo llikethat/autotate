@@ -54,6 +54,8 @@ class Settings(BaseSettings):
     camera_static_threshold: float = Field(default=0.02, ge=0.0, le=1.0)
     keyframe_view_shift: float = Field(default=0.15, gt=0.0, le=1.0)
     keyframe_new_content: float = Field(default=0.05, gt=0.0, le=1.0)
+    tracking_frame_change: float = Field(default=0.05, ge=0.0, le=1.0)
+    tracking_max_gap: int = Field(default=12, ge=1)
 
 
 @lru_cache

@@ -45,15 +45,20 @@ def _inside_data_root(path: str, settings: Settings) -> Path:
 def _proxy_frames(request: VideoRequest, directory: Path) -> dict[int, Path]:
     """Map frame number to proxy file. The frame number is the digits that end the file name.
 
-    Frames missing from the plate are left out; every keyframe must exist.
+    Frames missing from the plate are left out; every keyframe must exist. When the request
+    names the frames to track, only those are returned.
     """
     first, last, keyframes = request.first_frame, request.last_frame, request.keyframes
+    wanted = None if request.frames is None else set(request.frames)
     frames: dict[int, Path] = {}
     for path in directory.iterdir():
         stem = path.stem
         digits = stem[len(stem.rstrip("0123456789")) :]
-        if path.suffix.lower() in IMAGE_SUFFIXES and digits and first <= int(digits) <= last:
-            frames[int(digits)] = path
+        if path.suffix.lower() not in IMAGE_SUFFIXES or not digits:
+            continue
+        number = int(digits)
+        if first <= number <= last and (wanted is None or number in wanted):
+            frames[number] = path
     missing = [n for n in keyframes if n not in frames]
     if missing:
         raise HTTPException(404, f"proxy frames missing for keyframes, first is {missing[0]}")

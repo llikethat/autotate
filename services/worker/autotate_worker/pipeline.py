@@ -5,6 +5,7 @@ again alone. Tracks, annotations and flags go to the database. Candidate regions
 exist only between localizing and verifying, are kept as JSON under DATA_ROOT.
 """
 
+import json
 import logging
 import shutil
 import time
@@ -22,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from autotate_api import models
 from autotate_worker.chroma import chroma_candidate, screen_fractions
-from autotate_worker.keyframes import load_gray, select_keyframes
+from autotate_worker.keyframes import load_gray, select_keyframes, select_tracking_frames
 from autotate_worker.scope import parse_scope, representative_frames, sync_reference_items
 from autotate_worker.segmenter_client import SegmenterClient
 from common.config import Settings
@@ -136,6 +137,20 @@ class Context:
         """Where candidate regions are kept between steps."""
         return self.shot_dir / "pipeline" / "regions.json"
 
+    @property
+    def tracking_file(self) -> Path:
+        """Where the frames to track through are kept between steps."""
+        return self.shot_dir / "pipeline" / "tracking_frames.json"
+
+    def tracking_frames(self) -> list[int]:
+        """Return the frames to track through: those the keyframes step chose, else all."""
+        frames, keys = set(self.frames()), set(self.shot.keyframes)
+        if self.tracking_file.exists():
+            chosen = set(json.loads(self.tracking_file.read_text())) & frames
+            if keys <= chosen:
+                return sorted(chosen)
+        return sorted(frames)
+
     def load_regions(self) -> list[Region]:
         """Return the candidate regions that localizing saved."""
         if not self.regions_file.exists():
@@ -198,12 +213,22 @@ def keyframes(ctx: Context) -> None:
     )
     ctx.shot.camera_motion = result.camera_motion
     ctx.shot.keyframes = result.keyframes
+    tracked = select_tracking_frames(
+        gray,
+        numbers,
+        result.keyframes,
+        ctx.settings.tracking_frame_change,
+        ctx.settings.tracking_max_gap,
+    )
+    ctx.tracking_file.parent.mkdir(parents=True, exist_ok=True)
+    ctx.tracking_file.write_text(json.dumps(tracked))
+    logger.info("tracking %d of %d frames", len(tracked), len(numbers), extra=ctx.log)
 
 
 def visible_ranges(visible: list[int], all_frames: list[int]) -> list[list[int]]:
-    """Take the frames an object is visible on and all frames; return [start, end] runs.
+    """Take the frames an object is visible on and all tracked frames; return [start, end] runs.
 
-    A frame missing from the plate does not end a run.
+    A frame that is missing from the plate, or was not tracked, does not end a run.
     """
     position = {frame: index for index, frame in enumerate(all_frames)}
     ranges: list[list[int]] = []
@@ -248,6 +273,7 @@ def localize(ctx: Context) -> None:
     numbers, keys = ctx.frames(), list(ctx.shot.keyframes)
     if not keys:
         raise RuntimeError("no keyframes yet; run the keyframes step first")
+    tracked = ctx.tracking_frames()
     # The segmenter is asked first, and once per distinct target: two tasks on the same thing
     # (a roto and a core matte of one person) share one answer.
     items, answers = ctx.items(), {}
@@ -261,6 +287,7 @@ def localize(ctx: Context) -> None:
             first_frame=numbers[0],
             last_frame=numbers[-1],
             keyframes=keys,
+            frames=tracked,
             phrase=item.target_phrase.lower(),
             example=example,
             shot_id=ctx.shot.id,
@@ -282,7 +309,7 @@ def localize(ctx: Context) -> None:
                 scope_item_id=item.id,
                 first_frame=min(seen),
                 last_frame=max(seen),
-                visible_ranges=visible_ranges(seen, numbers),
+                visible_ranges=visible_ranges(seen, tracked),
             )
             ctx.session.add(track)
             ctx.session.flush()

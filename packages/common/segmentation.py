@@ -47,6 +47,8 @@ class VideoRequest(BaseModel):
     first_frame: int
     last_frame: int
     keyframes: list[int] = Field(min_length=1)
+    frames: list[int] | None = None
+    """The frames to track through. None means every frame of the range."""
     phrase: str = Field(min_length=1)
     example: Example | None = None
     """Used instead of the phrase for detection when EXAMPLE_BACKEND is not none."""
@@ -59,6 +61,8 @@ class VideoRequest(BaseModel):
             raise ValueError("last_frame must not be before first_frame")
         if any(not self.first_frame <= k <= self.last_frame for k in self.keyframes):
             raise ValueError("every keyframe must be inside the frame range")
+        if self.frames is not None and not set(self.keyframes) <= set(self.frames):
+            raise ValueError("every keyframe must be one of the frames to track")
         return self
 
 

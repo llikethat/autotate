@@ -100,3 +100,15 @@ def test_chroma_candidate_uses_the_threshold() -> None:
     assert chroma_candidate(0.6, 0.0, 0.25) == ShotType.CHROMA_GREEN
     assert chroma_candidate(0.1, 0.4, 0.25) == ShotType.CHROMA_BLUE
     assert chroma_candidate(0.2, 0.1, 0.25) == ShotType.NON_CHROMA
+
+
+def test_tracking_frames_follow_change_and_keep_keyframes() -> None:
+    from autotate_worker.keyframes import select_tracking_frames
+
+    # Nothing moves until the square jumps at frame 1020: only the gap and the jump add frames.
+    still = select_tracking_frames(static_shot(), FRAMES, [1001, 1007], 0.02, 12)
+    assert still == [1001, 1007, 1019, 1020, 1032, 1040]
+    # A pan changes every frame, so every frame is tracked.
+    assert select_tracking_frames(panning_shot(), FRAMES, [1001], 0.02, 12) == FRAMES
+    # A gap of 1 tracks every frame whatever the picture does.
+    assert select_tracking_frames(static_shot(), FRAMES, [1001], 0.5, 1) == FRAMES
