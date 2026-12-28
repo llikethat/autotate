@@ -320,3 +320,123 @@ a {
 table.tasks td a {
   margin-right: 12px;
 }
+
+/* Shot review: the picture and timeline on the left, the regions beside it. */
+.review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  gap: 24px;
+  align-items: start;
+}
+
+.review-main {
+  min-width: 0;
+}
+
+.review-side {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.review-side h3:first-child {
+  margin-top: 0;
+}
+
+.review img.plate {
+  max-height: calc(100vh - 300px);
+}
+
+canvas.overlay.pick {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+button.primary {
+  background: #2563eb;
+  border-color: #3b82f6;
+  color: #fff;
+  font-weight: 600;
+}
+
+button.primary:disabled {
+  background: #27272a;
+  border-color: #3f3f46;
+  color: #71717a;
+}
+
+.actions {
+  margin: 8px 0 12px;
+}
+
+.chip {
+  display: inline-flex;
+}
+
+.chip button.remove {
+  margin-left: -1px;
+  padding: 1px 6px;
+  color: #f87171;
+}
+
+ul.cards {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+
+.card {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid #3f3f46;
+  border-left-width: 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.card.approved {
+  border-left-color: #22c55e;
+}
+
+.card.proposed {
+  border-left-color: #eab308;
+}
+
+.card.rejected {
+  border-left-color: #ef4444;
+  opacity: 0.6;
+}
+
+.card.selected {
+  background: #27272a;
+  border-color: #60a5fa;
+}
+
+.card p {
+  margin: 4px 0;
+}
+
+.card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.card-head .badge {
+  margin-left: auto;
+}
+
+.badge.approved {
+  color: #4ade80;
+}
+
+.badge.proposed {
+  color: #facc15;
+}
+
+.badge.rejected {
+  color: #f87171;
+}

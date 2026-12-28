@@ -4,7 +4,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from autotate_api import models
@@ -32,6 +32,14 @@ class Refinement(BaseModel):
 
     mode: Literal["add", "remove"]
     region: s.PolygonPiece
+
+
+class KeyframeDeleted(BaseModel):
+    keyframes: list[int]
+    """The keyframes the shot still has."""
+    annotations: int
+    flags: int
+    """How many annotations and flags on that frame were deleted with it."""
 
 
 class NewAnnotation(BaseModel):
@@ -330,3 +338,26 @@ def refine_annotation(
     annotation.source = s.AnnotationSource.HUMAN
     session.commit()
     return s.Annotation.model_validate(annotation)
+
+
+@router.delete("/shots/{shot_id}/keyframes/{frame}", response_model=KeyframeDeleted)
+def delete_keyframe(shot_id: int, frame: int, session: SessionDep) -> KeyframeDeleted:
+    """Remove one keyframe of a shot, with every annotation and flag on that frame.
+
+    The last keyframe cannot be removed: a shot needs one to be annotated.
+    """
+    shot = _shot(session, shot_id)
+    if frame not in shot.keyframes:
+        raise HTTPException(404, "that frame is not a keyframe of this shot")
+    if len(shot.keyframes) == 1:
+        raise HTTPException(409, "a shot needs at least one keyframe")
+    shot.keyframes = [key for key in shot.keyframes if key != frame]
+    counts = []
+    for table in (models.Annotation, models.Flag):
+        on_frame = (table.shot_id == shot_id, table.frame == frame)
+        counts.append(session.scalar(select(func.count()).select_from(table).where(*on_frame)) or 0)
+        session.execute(delete(table).where(*on_frame))
+    session.flush()
+    refresh_shot_status(session, shot_id)
+    session.commit()
+    return KeyframeDeleted(keyframes=list(shot.keyframes), annotations=counts[0], flags=counts[1])

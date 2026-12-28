@@ -53,6 +53,9 @@ interface Props {
   onDraft: (draft: Draft | null) => void;
   onFrame: (frame: number) => void;
   onChanged: () => void;
+  /** The region chosen on the picture or in the list. */
+  selected: number | null;
+  onSelect: (id: number | null) => void;
 }
 
 function DraftForm(props: {
@@ -106,7 +109,7 @@ function DraftForm(props: {
         save();
       }}
     >
-      <h3>{draft.id === null ? `New region on frame ${frame}` : 'Correct this region'}</h3>
+      <h3>{draft.id === null ? `New region on frame ${frame}` : `Correct “${draft.label}”`}</h3>
       <div className="row">
         {TOOLS.map(([tool, name]) => (
           <button
@@ -123,7 +126,10 @@ function DraftForm(props: {
         </button>
       </div>
       <p className="hint">
-        Polygon: click each point, then double-click or click the first point to close. Box: drag.
+        {draft.tool === 'move' && 'Drag a square handle on the picture to move that point.'}
+        {draft.tool === 'polygon' &&
+          'Click on the picture for each point. Double-click, or click the first point, to close.'}
+        {draft.tool === 'box' && 'Drag on the picture to draw a box.'}
       </p>
       {draft.id !== null && (
         <div className="row">
@@ -263,29 +269,25 @@ function FlagRow({
 
 /** Annotations of the current frame with approve, reject and edit, and the shot's flags. */
 export function ReviewPanel(props: Props) {
-  const { shotId, review, frame, draft, onDraft, onFrame, onChanged } = props;
+  const { shotId, review, frame, draft, onDraft, onFrame, onChanged, selected, onSelect } = props;
   const [error, setError] = useState('');
+  const [showRejected, setShowRejected] = useState(false);
   const here = review.annotations.filter((annotation) => annotation.frame === frame);
+  const rejected = here.filter((a) => a.status === 'rejected').length;
+  const listed = here.filter((a) => showRejected || a.status !== 'rejected');
   const proposed = review.annotations.filter((a) => a.status === 'proposed').length;
   const fail = (problem: Error) => setError(problem.message);
   const setStatus = (id: number, status: Annotation['status']) =>
     api.editAnnotation(id, { status }).then(onChanged).catch(fail);
   if (review.keyframes.length === 0 && review.annotations.length === 0) return null;
+  const isKeyframe = review.keyframes.includes(frame);
   return (
-    <section>
+    <section className="review-side">
+      <h3>Regions on frame {frame}</h3>
       <div className="row">
-        <h3>Annotations on frame {frame}</h3>
         <button
           type="button"
-          className="small"
-          disabled={draft !== null}
-          onClick={() => onDraft(NEW_DRAFT)}
-        >
-          Draw a region
-        </button>
-        <button
-          type="button"
-          className="small"
+          className="primary"
           disabled={proposed === 0}
           onClick={() => {
             const question = `Approve all ${proposed} proposed annotations of this shot?`;
@@ -294,8 +296,11 @@ export function ReviewPanel(props: Props) {
         >
           Approve all ({proposed})
         </button>
-        {error && <span className="error">{error}</span>}
+        <button type="button" disabled={draft !== null} onClick={() => onDraft(NEW_DRAFT)}>
+          Draw a region
+        </button>
       </div>
+      {error && <p className="error">{error}</p>}
       {draft && (
         <DraftForm
           shotId={shotId}
@@ -305,79 +310,73 @@ export function ReviewPanel(props: Props) {
           onChanged={onChanged}
         />
       )}
-      {here.length === 0 && <p className="hint">None on this frame. Keyframes are listed above.</p>}
-      {here.length > 0 && (
-        <table className="tasks">
-          <thead>
-            <tr>
-              <th>Region</th>
-              <th>Task</th>
-              <th>Instruction</th>
-              <th>Difficulty</th>
-              <th>Confidence</th>
-              <th>Status</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {here.map((annotation) => (
-              <tr key={annotation.id} className={draft?.id === annotation.id ? 'selected' : ''}>
-                <td>
-                  <span
-                    className="swatch"
-                    style={{ background: TASK_COLORS[annotation.task_type] }}
-                  />
-                  {annotation.label}
-                  {annotation.depth_order != null && (
-                    <span className="hint"> depth {annotation.depth_order}</span>
-                  )}
-                </td>
-                <td>{taskName(annotation.task_type)}</td>
-                <td>{annotation.instruction}</td>
-                <td>
-                  {annotation.complexity}
-                  {(annotation.complexity_reasons ?? []).length > 0 && (
-                    <span className="hint">
-                      {' '}
-                      {(annotation.complexity_reasons ?? []).map(taskName).join(', ')}
-                    </span>
-                  )}
-                </td>
-                <td>{Math.round(annotation.confidence * 100)}%</td>
-                <td>
-                  {annotation.status}
-                  {annotation.source === 'human' && <span className="hint"> edited</span>}
-                </td>
-                <td>
-                  <button
-                    type="button"
-                    className="small"
-                    disabled={annotation.status === 'approved'}
-                    onClick={() => setStatus(annotation.id, 'approved')}
-                  >
-                    Approve
-                  </button>
-                  <button
-                    type="button"
-                    className="small"
-                    disabled={annotation.status === 'rejected'}
-                    onClick={() => setStatus(annotation.id, 'rejected')}
-                  >
-                    Reject
-                  </button>
-                  <button
-                    type="button"
-                    className="small"
-                    disabled={draft !== null}
-                    onClick={() => onDraft(draftOf(annotation))}
-                  >
-                    Edit
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {here.length === 0 && (
+        <p className="hint">
+          {isKeyframe
+            ? 'Nothing on this keyframe yet. Use "Draw a region" to add one by hand.'
+            : 'Regions are on the keyframes. Pick a keyframe under the picture.'}
+        </p>
+      )}
+      <ul className="cards">
+        {listed.map((annotation) => (
+          <li
+            key={annotation.id}
+            className={`card ${annotation.status}${annotation.id === selected || draft?.id === annotation.id ? ' selected' : ''}`}
+            onClick={() => onSelect(annotation.id === selected ? null : annotation.id)}
+          >
+            <div className="card-head">
+              <span className="swatch" style={{ background: TASK_COLORS[annotation.task_type] }} />
+              <strong>{annotation.label}</strong>
+              <span className="hint">{taskName(annotation.task_type)}</span>
+              <span className={`badge ${annotation.status}`}>
+                {annotation.status}
+                {annotation.source === 'human' ? ', edited' : ''}
+              </span>
+            </div>
+            <p>{annotation.instruction}</p>
+            <p className="hint">
+              Difficulty {annotation.complexity}
+              {(annotation.complexity_reasons ?? []).length > 0 &&
+                ` (${(annotation.complexity_reasons ?? []).map(taskName).join(', ')})`}
+              {' · '}confidence {Math.round(annotation.confidence * 100)}%
+              {annotation.depth_order != null && ` · depth ${annotation.depth_order}`}
+            </p>
+            <div className="row" onClick={(event) => event.stopPropagation()}>
+              <button
+                type="button"
+                className="small"
+                disabled={annotation.status === 'approved'}
+                onClick={() => setStatus(annotation.id, 'approved')}
+              >
+                Approve
+              </button>
+              <button
+                type="button"
+                className="small"
+                disabled={annotation.status === 'rejected'}
+                onClick={() => setStatus(annotation.id, 'rejected')}
+              >
+                Reject
+              </button>
+              <button
+                type="button"
+                className="small"
+                disabled={draft !== null}
+                onClick={() => {
+                  onSelect(annotation.id);
+                  onDraft(draftOf(annotation));
+                }}
+              >
+                Edit
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {rejected > 0 && (
+        <button type="button" className="small" onClick={() => setShowRejected((show) => !show)}>
+          {showRejected ? 'Hide' : 'Show'} rejected ({rejected})
+        </button>
       )}
       {review.flags.length > 0 && (
         <>

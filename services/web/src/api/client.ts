@@ -27,6 +27,7 @@ export type SequenceRun = Schemas['SequenceRun'];
 export type AnnotationEdit = Schemas['AnnotationEdit'];
 export type NewAnnotation = Schemas['NewAnnotation'];
 export type Refinement = Schemas['Refinement'];
+export type KeyframeDeleted = Schemas['KeyframeDeleted'];
 export type Approved = Schemas['Approved'];
 export type ShotReviewSummary = Schemas['ShotReviewSummary'];
 export type Reference = Schemas['Reference'];
@@ -100,6 +101,8 @@ export const api = {
     post<Annotation>(`/annotations/${id}`, edit, 'PATCH'),
   refineAnnotation: (id: number, mode: 'add' | 'remove', region: Refinement['region']) =>
     post<Annotation>(`/annotations/${id}/refine`, { mode, region }),
+  deleteKeyframe: (shot: number, frame: number) =>
+    post<KeyframeDeleted>(`/shots/${shot}/keyframes/${frame}`, undefined, 'DELETE'),
   addAnnotation: (shot: number, body: NewAnnotation) =>
     post<Annotation>(`/shots/${shot}/annotations`, body),
   approveShot: (id: number) => post<Approved>(`/shots/${id}/approve`, {}),

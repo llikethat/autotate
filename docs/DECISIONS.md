@@ -223,3 +223,9 @@ They stay unless one causes a technical problem.
   (`POST /v1/segment/refine`), as it does the VLM for reference regions, so the answer is on
   screen at once. SAM 2.1 gets the rough region's box and one point inside it. It changes the
   edited frame only; the track through the rest of the shot is not solved again.
+- **Deleting a keyframe (owner's decision, 2026-12-28)** deletes every annotation and flag on
+  that frame, approved ones too, after a confirmation. The last keyframe is kept. Annotating
+  again picks the keyframes afresh.
+- **Review layout (2026-12-28):** two columns, region cards instead of a table, click a region
+  on the picture to select it, rejected regions hidden until asked for, and one line under the
+  shot's name saying what to do next.

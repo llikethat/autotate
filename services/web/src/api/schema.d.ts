@@ -571,6 +571,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/shots/{shot_id}/keyframes/{frame}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Keyframe
+         * @description Remove one keyframe of a shot, with every annotation and flag on that frame.
+         *
+         *     The last keyframe cannot be removed: a shot needs one to be annotated.
+         */
+        delete: operations["delete_keyframe_shots__shot_id__keyframes__frame__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/references/upload": {
         parameters: {
             query?: never;
@@ -1040,6 +1062,15 @@ export interface components {
          * @enum {string}
          */
         JobState: "queued" | "running" | "succeeded" | "failed";
+        /** KeyframeDeleted */
+        KeyframeDeleted: {
+            /** Keyframes */
+            keyframes: number[];
+            /** Annotations */
+            annotations: number;
+            /** Flags */
+            flags: number;
+        };
         /** LevelScope */
         LevelScope: {
             level: components["schemas"]["ScopeLevel"];
@@ -2387,6 +2418,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Annotation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_keyframe_shots__shot_id__keyframes__frame__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: number;
+                frame: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyframeDeleted"];
                 };
             };
             /** @description Validation Error */

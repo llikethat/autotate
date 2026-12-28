@@ -260,3 +260,26 @@ def test_a_rough_region_is_added_to_and_removed_from_an_outline(
         )
     finally:
         app.dependency_overrides.pop(get_refiner, None)  # type: ignore[attr-defined]
+
+
+def test_a_keyframe_is_deleted_with_what_is_on_it(
+    stack: Stack,  # noqa: F811
+    segmenter: InProcessSegmenter,  # noqa: F811
+) -> None:
+    shot_id = annotated(stack, segmenter)["SQ010_SH0020"]
+    before = stack.client.get(f"/shots/{shot_id}/review").json()
+    assert len(before["keyframes"]) >= 2
+    frame = before["keyframes"][-1]
+    on_frame = [a for a in before["annotations"] if a["frame"] == frame]
+    deleted = stack.client.delete(f"/shots/{shot_id}/keyframes/{frame}")
+    assert deleted.status_code == 200, deleted.text
+    assert deleted.json()["annotations"] == len(on_frame) > 0
+    after = stack.client.get(f"/shots/{shot_id}/review").json()
+    assert after["keyframes"] == before["keyframes"][:-1]
+    assert all(a["frame"] != frame for a in after["annotations"])
+    assert all(f["frame"] != frame for f in after["flags"])
+    assert stack.client.delete(f"/shots/{shot_id}/keyframes/{frame}").status_code == 404
+    for key in after["keyframes"][1:]:
+        assert stack.client.delete(f"/shots/{shot_id}/keyframes/{key}").status_code == 200
+    last = after["keyframes"][0]
+    assert stack.client.delete(f"/shots/{shot_id}/keyframes/{last}").status_code == 409
