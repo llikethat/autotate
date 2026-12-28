@@ -1,14 +1,18 @@
 """Reviewing what the pipeline proposed: edit, approve, reject, and flags (CLAUDE.md section 8)."""
 
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from autotate_api import models
-from autotate_api.deps import SessionDep
+from autotate_api.deps import RefinerDep, SessionDep, SettingsDep
 from common import schemas as s
 from common.geometry import bounding_box
+from common.segmentation import RefineRequest
+from common.segmenter_http import SegmenterError
 
 router = APIRouter()
 
@@ -21,6 +25,13 @@ class AnnotationEdit(BaseModel):
     label: str | None = Field(default=None, min_length=1, max_length=256)
     instruction: str | None = Field(default=None, min_length=1)
     polygon: list[s.PolygonPiece] | None = Field(default=None, min_length=1)
+
+
+class Refinement(BaseModel):
+    """A rough region to add to an annotation's outline or remove from it."""
+
+    mode: Literal["add", "remove"]
+    region: s.PolygonPiece
 
 
 class NewAnnotation(BaseModel):
@@ -284,3 +295,38 @@ def dismiss_flag(flag_id: int, session: SessionDep) -> s.Flag:
     session.delete(flag)
     session.commit()
     return removed
+
+
+@router.post("/annotations/{annotation_id}/refine", response_model=s.Annotation)
+def refine_annotation(
+    annotation_id: int,
+    body: Refinement,
+    session: SessionDep,
+    settings: SettingsDep,
+    refiner: RefinerDep,
+) -> s.Annotation:
+    """Solve again with a rough region: add what it points at to the outline, or remove it.
+
+    The segmenter finds the exact edge. The result replaces the outline and makes the
+    annotation a human one. Its status does not change.
+    """
+    annotation = _annotation(session, annotation_id)
+    proxy = settings.data_root / str(annotation.shot_id) / "proxy" / f"{annotation.frame}.jpg"
+    request = RefineRequest(
+        image_path=str(proxy),
+        polygon=[s.PolygonPiece.model_validate(piece) for piece in annotation.polygon],
+        hint=body.region,
+        mode=body.mode,
+    )
+    try:
+        solved = refiner(request).polygon
+    except SegmenterError as error:
+        raise HTTPException(502, str(error)) from error
+    if not solved:
+        raise HTTPException(422, "nothing would be left of the region; reject it instead")
+    annotation.polygon = [piece.model_dump(mode="json") for piece in solved]
+    annotation.bbox = list(pieces_bbox(solved))
+    annotation.mask_path = None
+    annotation.source = s.AnnotationSource.HUMAN
+    session.commit()
+    return s.Annotation.model_validate(annotation)

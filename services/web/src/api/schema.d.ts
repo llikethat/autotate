@@ -548,6 +548,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/annotations/{annotation_id}/refine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refine Annotation
+         * @description Solve again with a rough region: add what it points at to the outline, or remove it.
+         *
+         *     The segmenter finds the exact edge. The result replaces the outline and makes the
+         *     annotation a human one. Its status does not change.
+         */
+        post: operations["refine_annotation_annotations__annotation_id__refine_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/references/upload": {
         parameters: {
             query?: never;
@@ -1164,6 +1187,18 @@ export interface components {
             ];
             /** Target Phrase */
             target_phrase: string;
+        };
+        /**
+         * Refinement
+         * @description A rough region to add to an annotation's outline or remove from it.
+         */
+        Refinement: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "add" | "remove";
+            region: components["schemas"]["PolygonPiece"];
         };
         /** RegionEdit */
         RegionEdit: {
@@ -2317,6 +2352,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Flag"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refine_annotation_annotations__annotation_id__refine_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                annotation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Refinement"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Annotation"];
                 };
             };
             /** @description Validation Error */

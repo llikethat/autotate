@@ -6,6 +6,7 @@ positive signed area and holes a negative one. Results are normalized (CLAUDE.md
 
 import numpy as np
 from numpy.typing import NDArray
+from PIL import Image, ImageDraw
 
 from common.rle import Mask
 from common.schemas import PolygonPiece
@@ -161,3 +162,14 @@ def mask_to_pieces(mask: Mask, tolerance: float = 1.5, min_area: float = 4.0) ->
             kept = [hole for hole in map(normalized, inner) if hole is not None]
             pieces.append(PolygonPiece(outer=outline, holes=kept))
     return pieces
+
+
+def pieces_to_mask(pieces: list[PolygonPiece], width: int, height: int) -> Mask:
+    """Take a normalized outline and a size in pixels; return the mask it encloses."""
+    image = Image.new("1", (width, height), 0)
+    pen = ImageDraw.Draw(image)
+    for piece in pieces:
+        pen.polygon([(x * width, y * height) for x, y in piece.outer], fill=1)
+        for hole in piece.holes:
+            pen.polygon([(x * width, y * height) for x, y in hole], fill=0)
+    return np.asarray(image, dtype=bool)

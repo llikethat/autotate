@@ -72,6 +72,10 @@ class MockSegmenter:
         """Take frames and seed masks; return each mask unchanged on every frame."""
         return [{frame: seed for frame in sorted(frame_paths)} for seed in seeds]
 
+    def refine(self, image_path: Path, hint: Mask) -> Mask:
+        """Take an image and a rough region; return the region unchanged."""
+        return hint
+
     def release(self) -> None:
         """Nothing is loaded, so there is nothing to free."""
 

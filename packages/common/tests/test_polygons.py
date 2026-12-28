@@ -53,3 +53,16 @@ def test_rle_round_trip() -> None:
     mask = np.zeros((6, 9), dtype=bool)
     mask[0, 0] = mask[2:5, 3:7] = True
     assert (decode(encode(mask)) == mask).all()
+
+
+def test_outline_becomes_the_mask_it_came_from() -> None:
+    import numpy as np
+
+    from common.polygons import mask_to_pieces, pieces_to_mask
+
+    mask = np.zeros((60, 80), dtype=bool)
+    mask[10:50, 20:70] = True
+    mask[20:30, 30:40] = False  # a hole
+    again = pieces_to_mask(mask_to_pieces(mask, tolerance=0), 80, 60)
+    assert (again != mask).mean() < 0.03
+    assert not again[25, 35] and again[15, 25]

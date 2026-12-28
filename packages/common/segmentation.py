@@ -4,9 +4,11 @@ A mask is uncompressed run-length encoding in COCO order: column-major, and the 
 counts background pixels.
 """
 
+from typing import Literal
+
 from pydantic import BaseModel, Field, model_validator
 
-from common.schemas import BBox, Unit
+from common.schemas import BBox, PolygonPiece, Unit
 
 
 class MaskRle(BaseModel):
@@ -85,3 +87,19 @@ class DepthRequest(BaseModel):
 class DepthResponse(BaseModel):
     depth_path: str
     mask_path: str
+
+
+class RefineRequest(BaseModel):
+    """A selection on one image and a rough region to add to it or remove from it."""
+
+    image_path: str
+    polygon: list[PolygonPiece]
+    """The selection as it is now."""
+    hint: PolygonPiece
+    """A rough outline of what to add or remove. The model finds its exact edge."""
+    mode: Literal["add", "remove"]
+
+
+class RefineResponse(BaseModel):
+    polygon: list[PolygonPiece]
+    """The new selection. Empty when nothing is left."""

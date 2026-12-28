@@ -219,3 +219,7 @@ They stay unless one causes a technical problem.
   like the candidate regions, so the data model did not change. A visible range now runs
   between tracked frames; frames between them have no mask. `TRACKING_MAX_GAP=1` tracks
   every frame. The starting values are an ASSUMPTION, tried on one shot only.
+- **Add or remove an area (owner's decision, 2026-12-28).** The API calls the segmenter itself
+  (`POST /v1/segment/refine`), as it does the VLM for reference regions, so the answer is on
+  screen at once. SAM 2.1 gets the rough region's box and one point inside it. It changes the
+  edited frame only; the track through the rest of the shot is not solved again.

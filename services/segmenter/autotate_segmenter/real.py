@@ -133,6 +133,31 @@ class Sam2Segmenter:
         # One box gives (1, H, W); several give (N, 1, H, W).
         return [np.asarray(mask).reshape(image.height, image.width) > 0 for mask in masks]
 
+    def refine(self, image_path: Path, hint: Mask) -> Mask:
+        """Take an image and a rough region; return the object or surface it points at.
+
+        SAM 2.1 is prompted with the region's box and one point well inside the region. If it
+        finds nothing, the rough region itself is returned.
+        """
+        rows, columns = np.nonzero(hint)
+        if rows.size == 0:
+            return hint
+        box = np.array([columns.min(), rows.min(), columns.max() + 1, rows.max() + 1], np.float32)
+        # The region's pixel nearest its centre of mass is inside it even when it is concave.
+        nearest = int(np.argmin((rows - rows.mean()) ** 2 + (columns - columns.mean()) ** 2))
+        point = np.array([[columns[nearest], rows[nearest]]], dtype=np.float32)
+        image = _load_rgb(image_path)
+        with torch.inference_mode(), self._autocast():
+            self._image.set_image(np.array(image))
+            masks, _, _ = self._image.predict(
+                point_coords=point,
+                point_labels=np.array([1], dtype=np.int32),
+                box=box,
+                multimask_output=False,
+            )
+        found: Mask = np.asarray(masks).reshape(image.height, image.width) > 0
+        return found if found.any() else hint
+
     def _open(self, frame_paths: dict[int, Path]) -> None:
         """Load the frames into the video predictor, unless they are already loaded.
 

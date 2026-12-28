@@ -15,6 +15,7 @@ from autotate_segmenter.backends import Backends, load_backends
 from autotate_segmenter.tracking import Detect, detect_masks, phrase_detector, track_phrase
 from common.config import Settings, get_settings
 from common.logging import configure_logging
+from common.polygons import mask_to_pieces, pieces_to_mask
 from common.rle import encode, mask_bbox
 from common.schemas import Health
 from common.segmentation import (
@@ -24,6 +25,8 @@ from common.segmentation import (
     ImageRequest,
     ImageResponse,
     PhraseResult,
+    RefineRequest,
+    RefineResponse,
     VideoRequest,
     VideoResponse,
 )
@@ -110,6 +113,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ]
             results.append(PhraseResult(phrase=phrase, detections=found))
         return ImageResponse(results=results)
+
+    @app.post("/v1/segment/refine", response_model=RefineResponse)
+    def refine(request: RefineRequest) -> RefineResponse:
+        """Add what a rough region points at to a selection, or remove it from the selection."""
+        models = backends()
+        image = _inside_data_root(request.image_path, settings)
+        with Image.open(image) as opened:
+            width, height = opened.size
+        hint = pieces_to_mask([request.hint], width, height)
+        if not hint.any():
+            raise HTTPException(422, "the region is too small")
+        with video_lock:
+            found = models.segmenter.refine(image, hint)
+        current = pieces_to_mask(request.polygon, width, height)
+        result = current | found if request.mode == "add" else current & ~found
+        return RefineResponse(polygon=mask_to_pieces(result))
 
     @app.post("/v1/segment/video", response_model=VideoResponse)
     def segment_video(request: VideoRequest) -> VideoResponse:

@@ -12,11 +12,21 @@ export interface Draft {
   task_type: TaskType;
   label: string;
   instruction: string;
+  /** How many pieces the saved outline has. A piece drawn after them is a rough region. */
+  saved: number;
 }
 
 export function draftOf(annotation: Annotation): Draft {
   const { id, task_type, label, instruction, polygon } = annotation;
-  return { id, pieces: polygon, tool: 'move', task_type, label, instruction };
+  return {
+    id,
+    pieces: polygon,
+    tool: 'move',
+    task_type,
+    label,
+    instruction,
+    saved: polygon.length,
+  };
 }
 
 export const NEW_DRAFT: Draft = {
@@ -26,6 +36,7 @@ export const NEW_DRAFT: Draft = {
   task_type: 'roto',
   label: '',
   instruction: '',
+  saved: 0,
 };
 
 const TOOLS: [Tool, string][] = [
@@ -54,6 +65,21 @@ function DraftForm(props: {
   const { shotId, frame, draft, onDraft, onChanged } = props;
   const [error, setError] = useState('');
   const ready = draft.pieces.length > 0 && draft.label.trim() && draft.instruction.trim();
+  const [solving, setSolving] = useState(false);
+  const rough = draft.id !== null ? draft.pieces[draft.saved] : undefined;
+  const solve = (mode: 'add' | 'remove') => {
+    if (draft.id === null || !rough) return;
+    setSolving(true);
+    setError('');
+    api
+      .refineAnnotation(draft.id, mode, rough)
+      .then((solved) => {
+        onDraft(draftOf(solved));
+        onChanged();
+      })
+      .catch((problem: Error) => setError(problem.message))
+      .finally(() => setSolving(false));
+  };
   const save = () => {
     const fields = {
       task_type: draft.task_type,
@@ -99,6 +125,31 @@ function DraftForm(props: {
       <p className="hint">
         Polygon: click each point, then double-click or click the first point to close. Box: drag.
       </p>
+      {draft.id !== null && (
+        <div className="row">
+          <button
+            type="button"
+            className="small"
+            disabled={!rough || solving}
+            onClick={() => solve('add')}
+          >
+            Add this area
+          </button>
+          <button
+            type="button"
+            className="small"
+            disabled={!rough || solving}
+            onClick={() => solve('remove')}
+          >
+            Remove this area
+          </button>
+          <span className="hint">
+            {solving
+              ? 'Solving…'
+              : 'Draw a rough polygon or box over an area, then add it to the region or remove it. The model finds the exact edge and the result is saved at once.'}
+          </span>
+        </div>
+      )}
       <div className="row">
         <label>
           Task

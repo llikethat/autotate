@@ -45,6 +45,10 @@ class Segmenter(Protocol):
         """
         ...
 
+    def refine(self, image_path: Path, hint: Mask) -> Mask:
+        """Take an image and a rough region; return the exact region it points at."""
+        ...
+
     def release(self) -> None:
         """Free what tracking a shot loaded."""
         ...

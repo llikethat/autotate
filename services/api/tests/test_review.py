@@ -218,3 +218,45 @@ def test_reference_from_a_frame_belongs_to_one_shot(
         "/references/upload", params={"level": "shot", "shot_id": one}, content=b"not a picture"
     )
     assert bad.status_code == 422
+
+
+def test_a_rough_region_is_added_to_and_removed_from_an_outline(
+    stack: Stack,  # noqa: F811
+    segmenter: InProcessSegmenter,  # noqa: F811
+) -> None:
+    from autotate_api.deps import get_refiner
+    from common.polygons import pieces_to_mask
+    from common.schemas import PolygonPiece
+    from common.segmentation import RefineResponse
+
+    shot_id = next(iter(annotated(stack, segmenter).values()))
+    before = stack.client.get(f"/shots/{shot_id}/review").json()["annotations"][0]
+
+    def area(annotation: dict[str, object]) -> int:
+        pieces = [PolygonPiece.model_validate(p) for p in annotation["polygon"]]  # type: ignore[attr-defined]
+        return int(pieces_to_mask(pieces, 200, 200).sum())
+
+    def refine(request):  # type: ignore[no-untyped-def]
+        return RefineResponse.model_validate_json(segmenter._post("/v1/segment/refine", request))
+
+    app = stack.client.app
+    app.dependency_overrides[get_refiner] = lambda: refine  # type: ignore[attr-defined]
+    try:
+        corner = {"outer": [[0.0, 0.0], [0.08, 0.0], [0.08, 0.08], [0.0, 0.08]], "holes": []}
+        url = f"/annotations/{before['id']}/refine"
+        added = stack.client.post(url, json={"mode": "add", "region": corner})
+        assert added.status_code == 200, added.text
+        assert area(added.json()) > area(before)
+        assert added.json()["source"] == "human" and added.json()["status"] == before["status"]
+        removed = stack.client.post(url, json={"mode": "remove", "region": corner})
+        assert abs(area(removed.json()) - area(before)) <= 0.05 * area(before)
+        # Removing everything is refused: the reviewer should reject the annotation instead.
+        whole = {"outer": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]], "holes": []}
+        assert stack.client.post(url, json={"mode": "remove", "region": whole}).status_code == 422
+        saved = stack.client.get(f"/shots/{shot_id}/review").json()["annotations"]
+        assert (
+            next(a for a in saved if a["id"] == before["id"])["polygon"]
+            == removed.json()["polygon"]
+        )
+    finally:
+        app.dependency_overrides.pop(get_refiner, None)  # type: ignore[attr-defined]

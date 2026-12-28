@@ -70,3 +70,13 @@ def test_mask_follows_the_square_forward_and_backward(models, tmp_path: Path) ->
         expected = np.zeros((360, 640), dtype=bool)
         expected[90:270, 160 + 10 * n : 320 + 10 * n] = True
         assert mask_iou(tracked[1001 + n], expected) > 0.85
+
+
+def test_rough_region_snaps_to_the_square(models, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    _, segmenter = models
+    rough = np.zeros((360, 640), dtype=bool)
+    rough[70:290, 140:340] = True  # looser than the square
+    found = segmenter.refine(frame(tmp_path, 1001), rough)
+    expected = np.zeros((360, 640), dtype=bool)
+    expected[90:270, 160:320] = True
+    assert mask_iou(found, expected) > 0.9

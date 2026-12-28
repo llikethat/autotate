@@ -1,10 +1,6 @@
 """The worker's only way to the models: the segmenter HTTP API (CLAUDE.md section 6)."""
 
-import contextlib
-import json
-import urllib.error
-import urllib.request
-from typing import Protocol, TypeVar
+from typing import Protocol
 
 from pydantic import BaseModel
 
@@ -16,14 +12,11 @@ from common.segmentation import (
     VideoRequest,
     VideoResponse,
 )
+from common.segmenter_http import Response, SegmenterError, post_json
 
-Response = TypeVar("Response", bound=BaseModel)
+__all__ = ["HttpSegmenter", "SegmenterClient", "SegmenterError"]
 TIMEOUT_SECONDS = 1800
 """Tracking a long shot on a GPU takes minutes."""
-
-
-class SegmenterError(RuntimeError):
-    """The segmenter refused a request or could not be reached."""
 
 
 class SegmenterClient(Protocol):
@@ -44,24 +37,10 @@ class HttpSegmenter:
     """Calls the segmenter service at SEGMENTER_BASE_URL."""
 
     def __init__(self, base_url: str) -> None:
-        self._base_url = base_url.rstrip("/")
+        self._base_url = base_url
 
     def _post(self, path: str, body: BaseModel, answer: type[Response]) -> Response:
-        request = urllib.request.Request(  # noqa: S310 - the address comes from configuration
-            self._base_url + path,
-            body.model_dump_json().encode(),
-            {"Content-Type": "application/json"},
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
-                return answer.model_validate_json(response.read())
-        except urllib.error.HTTPError as error:
-            detail = error.read().decode(errors="replace")
-            with contextlib.suppress(ValueError, KeyError, TypeError):
-                detail = str(json.loads(detail)["detail"])
-            raise SegmenterError(f"segmenter answered {error.code}: {detail}") from error
-        except OSError as error:
-            raise SegmenterError(f"segmenter not reachable at {self._base_url}: {error}") from error
+        return post_json(self._base_url, path, body, answer, TIMEOUT_SECONDS)
 
     def video(self, request: VideoRequest) -> VideoResponse:
         """Take a phrase and a proxy folder; return every matching object, tracked."""

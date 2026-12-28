@@ -202,6 +202,7 @@ Wrap the model behind this small HTTP API so the model can be replaced without t
 
 - `POST /v1/segment/image` — body: image path, list of phrases → per phrase: list of `{mask_rle, bbox, score}`.
 - `POST /v1/segment/video` — body: proxy folder path, frame range, keyframe list, optionally the list of frames to track through, phrase, and optionally an example (`{image_path, bbox}`, Phase 4) → list of instances, each with per-frame `{frame, mask_rle, bbox, score}`. With an example and `EXAMPLE_BACKEND` not `none`, detection uses the example instead of the phrase.
+- `POST /v1/segment/refine` — body: image path, the current outline, a rough region, `add` or `remove` → the new outline.
 - `POST /v1/depth/image` — body: image path → path of a saved 16-bit PNG relative depth map plus a validity mask. Returns 404 when `DEPTH_BACKEND=none`.
 - `GET /healthz`, `GET /readyz` (ready only after weights are loaded).
 
@@ -233,6 +234,7 @@ Pages:
    - Timeline rows, one per Track, showing visible ranges as bars.
    - Side panel listing annotations for the current frame: task type, instruction, complexity, confidence. Buttons: approve, reject, edit.
    - Edit mode: drag polygon points, draw a new polygon or box, change task type, edit instruction text. Human edits set `source=human`.
+   - **Add or remove an area (owner's decision, 2026-12-28):** in edit mode the user draws a rough polygon or box over an area and chooses "Add this area" or "Remove this area". The segmenter solves again: SAM 2.1 finds the exact edge of what the rough region points at, and that is added to the outline or cut out of it. The result is saved at once as a human edit.
    - Flags shown in a separate panel with "convert to task" and "dismiss".
    - "Approve all" for the shot, with a confirmation dialog.
    - **Bulk approval for many shots (owner's decision, 2026-12-23):** "Approve all" for a whole sequence, with an optional minimum confidence so that only annotations at or above it are approved. The sequence view lists its shots with the number of proposed annotations and the lowest confidence, lowest first, so a supervisor opens only the doubtful shots. Approval is still a human action (section 2, item 6); nothing is approved automatically.

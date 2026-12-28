@@ -26,6 +26,7 @@ export type Flag = Schemas['Flag'];
 export type SequenceRun = Schemas['SequenceRun'];
 export type AnnotationEdit = Schemas['AnnotationEdit'];
 export type NewAnnotation = Schemas['NewAnnotation'];
+export type Refinement = Schemas['Refinement'];
 export type Approved = Schemas['Approved'];
 export type ShotReviewSummary = Schemas['ShotReviewSummary'];
 export type Reference = Schemas['Reference'];
@@ -97,6 +98,8 @@ export const api = {
   runSequence: (id: number) => post<SequenceRun>(`/sequences/${id}/pipeline`, {}),
   editAnnotation: (id: number, edit: AnnotationEdit) =>
     post<Annotation>(`/annotations/${id}`, edit, 'PATCH'),
+  refineAnnotation: (id: number, mode: 'add' | 'remove', region: Refinement['region']) =>
+    post<Annotation>(`/annotations/${id}/refine`, { mode, region }),
   addAnnotation: (shot: number, body: NewAnnotation) =>
     post<Annotation>(`/shots/${shot}/annotations`, body),
   approveShot: (id: number) => post<Approved>(`/shots/${id}/approve`, {}),
